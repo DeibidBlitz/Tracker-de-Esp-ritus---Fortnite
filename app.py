@@ -110,6 +110,9 @@ if "ultimo_bytes_leidos" not in str_lit.session_state:
 if "mensaje_restauracion" not in str_lit.session_state:
   str_lit.session_state.mensaje_restauracion = None
 
+if "vista_anterior" not in str_lit.session_state:
+  str_lit.session_state.vista_anterior = None
+
 if not os.path.exists(IMG_FOLDER):
   os.makedirs(IMG_FOLDER)
 
@@ -660,9 +663,15 @@ if os.path.exists(IMG_FOLDER):
             else:
               str_lit.warning("Escribe un usuario.")
 
+    def al_cambiar_modo():
+      # Al cambiar de modo la busqueda anterior ya no aplica: se limpia
+      # para que la lista nueva no se mezcle con el filtro viejo.
+      if "busqueda_texto" in str_lit.session_state:
+        str_lit.session_state.busqueda_texto = ""
+
     str_lit.markdown("**Modo de Visualización**")
     modo_visualizacion = str_lit.selectbox(
-        "Modo", ["Por Categoría", "Por Variante"], label_visibility="collapsed"
+        "Modo", ["Por Categoría", "Por Variante"], label_visibility="collapsed", key="modo_visualizacion", on_change=al_cambiar_modo
     )
 
     str_lit.markdown("---")
@@ -925,6 +934,7 @@ if os.path.exists(IMG_FOLDER):
   busqueda_texto = str_lit.text_input(
       "🔍 Buscar espíritu por nombre",
       value="",
+      key="busqueda_texto",
       placeholder="Escribe el nombre del espíritu...",
   )
 
@@ -955,6 +965,18 @@ if os.path.exists(IMG_FOLDER):
         f for f in archivos_ordenados if obtener_variante(f) == var_seleccionada_principal
     ]
 
+  # La lista vive en un placeholder: al cambiar de vista se vacia la
+  # lista vieja antes de dibujar la nueva, para que no se mezclen.
+  vista_actual = (
+      f"{modo_visualizacion}|{cat_seleccionada_principal}"
+      if modo_visualizacion == "Por Categoría"
+      else f"{modo_visualizacion}|{var_seleccionada_principal}"
+  )
+  contenedor_lista = str_lit.empty()
+  if str_lit.session_state.vista_anterior != vista_actual:
+    contenedor_lista.empty()
+    str_lit.session_state.vista_anterior = vista_actual
+
   grupo_filtrado = []
   for archivo in archivos_fuente:
     nombre_base = limpiar_nombre_archivo(archivo)
@@ -967,83 +989,84 @@ if os.path.exists(IMG_FOLDER):
       continue
     grupo_filtrado.append(archivo)
 
-  if not grupo_filtrado:
-    str_lit.info("No hay espíritus que coincidan con los filtros actuales.")
-  else:
-    cols = str_lit.columns(5)
-    for i, archivo in enumerate(grupo_filtrado):
-      nombre_base = limpiar_nombre_archivo(archivo)
-      nombre_mostrado = obtener_nombre_limpio(nombre_base)
-      proximo_lanzamiento = es_proximo(archivo)
+  with contenedor_lista.container():
+    if not grupo_filtrado:
+      str_lit.info("No hay espíritus que coincidan con los filtros actuales.")
+    else:
+      cols = str_lit.columns(5)
+      for i, archivo in enumerate(grupo_filtrado):
+        nombre_base = limpiar_nombre_archivo(archivo)
+        nombre_mostrado = obtener_nombre_limpio(nombre_base)
+        proximo_lanzamiento = es_proximo(archivo)
 
-      with cols[i % 5]:
-        ruta_espiritu = os.path.join(IMG_FOLDER, archivo)
-        es_nuevo = es_espiritu_nuevo(archivo)
-        badge_nuevo_html = ""
-        if es_nuevo and os.path.exists(NUEVO_ICON_PATH):
-          badge_nuevo_html = (
-              f"<img src='{imagen_a_data_uri(NUEVO_ICON_PATH)}' "
-              "style='position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; object-fit: contain; pointer-events: none;'>"
-          )
+        with cols[i % 5]:
+          ruta_espiritu = os.path.join(IMG_FOLDER, archivo)
+          es_nuevo = es_espiritu_nuevo(archivo)
+          badge_nuevo_html = ""
+          if es_nuevo and os.path.exists(NUEVO_ICON_PATH):
+            badge_nuevo_html = (
+                f"<img src='{imagen_a_data_uri(NUEVO_ICON_PATH)}' "
+                "style='position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; object-fit: contain; pointer-events: none;'>"
+            )
 
-        if proximo_lanzamiento:
-          str_lit.markdown(
-              f"""<div style="text-align:center;opacity:0.35;margin-bottom:6px;"><div style="position:relative;display:inline-block;width:100px;"><img src="{imagen_a_data_uri(ruta_espiritu)}" width="100" style="border-radius:8px;display:block;">{badge_nuevo_html}</div></div>""",
-              unsafe_allow_html=True,
-          )
-          str_lit.markdown(
-              f"<p style='text-align:center;font-weight:bold;font-size:13px;color:white;margin:2px 0;'>{nombre_mostrado}</p><p style='text-align:center;font-size:11px;color:#aaa;margin:0 0 8px 0;'>🔒 Próximamente</p>",
-              unsafe_allow_html=True,
-          )
-        else:
-          str_lit.markdown(
-              f"""<div style="text-align:center;margin-bottom:4px;"><div style="position:relative;display:inline-block;width:100px;"><img src="{imagen_a_data_uri(ruta_espiritu)}" width="100" style="border-radius:8px;display:block;">{badge_nuevo_html}</div></div>""",
-              unsafe_allow_html=True,
-          )
-          str_lit.markdown(
-              f"<p style='text-align:center;font-weight:bold;font-size:13px;color:white;margin:2px 0 6px 0;'>{nombre_mostrado}</p>",
-              unsafe_allow_html=True,
-          )
+          if proximo_lanzamiento:
+            str_lit.markdown(
+                f"""<div style="text-align:center;opacity:0.35;margin-bottom:6px;"><div style="position:relative;display:inline-block;width:100px;"><img src="{imagen_a_data_uri(ruta_espiritu)}" width="100" style="border-radius:8px;display:block;">{badge_nuevo_html}</div></div>""",
+                unsafe_allow_html=True,
+            )
+            str_lit.markdown(
+                f"<p style='text-align:center;font-weight:bold;font-size:13px;color:white;margin:2px 0;'>{nombre_mostrado}</p><p style='text-align:center;font-size:11px;color:#aaa;margin:0 0 8px 0;'>🔒 Próximamente</p>",
+                unsafe_allow_html=True,
+            )
+          else:
+            str_lit.markdown(
+                f"""<div style="text-align:center;margin-bottom:4px;"><div style="position:relative;display:inline-block;width:100px;"><img src="{imagen_a_data_uri(ruta_espiritu)}" width="100" style="border-radius:8px;display:block;">{badge_nuevo_html}</div></div>""",
+                unsafe_allow_html=True,
+            )
+            str_lit.markdown(
+                f"<p style='text-align:center;font-weight:bold;font-size:13px;color:white;margin:2px 0 6px 0;'>{nombre_mostrado}</p>",
+                unsafe_allow_html=True,
+            )
 
-          is_checked = nombre_base in str_lit.session_state.seleccionados
-          is_dom = nombre_base in str_lit.session_state.dominados
+            is_checked = nombre_base in str_lit.session_state.seleccionados
+            is_dom = nombre_base in str_lit.session_state.dominados
 
-          c_btn1, c_btn2 = str_lit.columns(2)
+            c_btn1, c_btn2 = str_lit.columns(2)
 
-          with c_btn1:
-            etiqueta_chk = "Obtenido ✅" if is_checked else "Obtener ⬜"
-            if str_lit.button(
-                etiqueta_chk, key=f"chk_{nombre_base}", use_container_width=True, help="Marcar como obtenido"
-            ):
-              str_lit.session_state.mensaje_restauracion = None
-              if is_checked:
-                str_lit.session_state.seleccionados.remove(nombre_base)
-                if nombre_base in str_lit.session_state.dominados:
-                  str_lit.session_state.dominados.remove(nombre_base)
-              else:
-                str_lit.session_state.seleccionados.add(nombre_base)
-              str_lit.rerun()
-
-          with c_btn2:
-            etiqueta_dom = "Dominado 👑" if is_dom else "Dominar ⬜"
-            if is_checked:
+            with c_btn1:
+              etiqueta_chk = "Obtenido ✅" if is_checked else "Obtener ⬜"
               if str_lit.button(
-                  etiqueta_dom, key=f"dom_{nombre_base}", use_container_width=True, help="Marcar como dominado"
+                  etiqueta_chk, key=f"chk_{nombre_base}", use_container_width=True, help="Marcar como obtenido"
               ):
                 str_lit.session_state.mensaje_restauracion = None
-                if is_dom:
-                  str_lit.session_state.dominados.remove(nombre_base)
+                if is_checked:
+                  str_lit.session_state.seleccionados.remove(nombre_base)
+                  if nombre_base in str_lit.session_state.dominados:
+                    str_lit.session_state.dominados.remove(nombre_base)
                 else:
-                  str_lit.session_state.dominados.add(nombre_base)
+                  str_lit.session_state.seleccionados.add(nombre_base)
                 str_lit.rerun()
-            else:
-              str_lit.button(
-                  "Bloqueado 🔒",
-                  key=f"dom_{nombre_base}",
-                  disabled=True,
-                  use_container_width=True,
-                  help="Primero debes marcarlo como obtenido"
-              )
+
+            with c_btn2:
+              etiqueta_dom = "Dominado 👑" if is_dom else "Dominar ⬜"
+              if is_checked:
+                if str_lit.button(
+                    etiqueta_dom, key=f"dom_{nombre_base}", use_container_width=True, help="Marcar como dominado"
+                ):
+                  str_lit.session_state.mensaje_restauracion = None
+                  if is_dom:
+                    str_lit.session_state.dominados.remove(nombre_base)
+                  else:
+                    str_lit.session_state.dominados.add(nombre_base)
+                  str_lit.rerun()
+              else:
+                str_lit.button(
+                    "Bloqueado 🔒",
+                    key=f"dom_{nombre_base}",
+                    disabled=True,
+                    use_container_width=True,
+                    help="Primero debes marcarlo como obtenido"
+                )
 
   str_lit.markdown("---")
   str_lit.subheader("🖼️ Generar Tarjetas de Colección")
