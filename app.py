@@ -35,10 +35,10 @@ NUEVO_ICON_PATH = os.path.join(IMG_FOLDER, "signo_exclamacion_vector.png")
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {"calamarin", "mini miku", "sir oscar", "impulso cero", "nox"}
-VARIANTES_NUEVAS = {"dorado", "infinito", "sin tiempo"}
+CATEGORIAS_NUEVAS = { }
+VARIANTES_NUEVAS = {"infinito", "sin tiempo"}
 
-VARIANTES_BASE = ["Normal", "Afortunado", "Maldito", "Dorado", "Infinito", "Sin Tiempo"]
+VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
 
 # --- ESTILOS CSS Y FONDO DE LA APP (CON CONTRASTE MEJORADO PARA TEXTOS) ---
 if os.path.exists(IMAGEN_FONDO_APP_PATH):
