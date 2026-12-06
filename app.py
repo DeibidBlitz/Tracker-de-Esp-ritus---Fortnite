@@ -31,13 +31,14 @@ IMAGEN_FONDO_CATEGORIA_PATH = os.path.join(IMG_FOLDER, "fondo_categoria.png")
 IMAGEN_FONDO_VARIANTE_PATH = os.path.join(IMG_FOLDER, "fondo_variante.png")
 CHECK_ICON_PATH = os.path.join(IMG_FOLDER, "check_verde.png")
 CORONA_ICON_PATH = os.path.join(IMG_FOLDER, "corona.png")
-TOKEN_ICON_PATH = os.path.join(IMG_FOLDER, "token_pirata.png")
 NUEVO_ICON_PATH = os.path.join(IMG_FOLDER, "signo_exclamacion_vector.png")
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {}
-VARIANTES_NUEVAS = {}
+CATEGORIAS_NUEVAS = {"calamarin", "mini miku", "sir oscar", "impulso cero", "nox"}
+VARIANTES_NUEVAS = {"dorado", "infinito", "sin tiempo"}
+
+VARIANTES_BASE = ["Normal", "Afortunado", "Maldito", "Dorado", "Infinito", "Sin Tiempo"]
 
 # --- ESTILOS CSS Y FONDO DE LA APP (CON CONTRASTE MEJORADO PARA TEXTOS) ---
 if os.path.exists(IMAGEN_FONDO_APP_PATH):
@@ -119,37 +120,67 @@ def es_proximo(nombre_archivo):
 
 
 def extraer_numero_orden(nombre_archivo):
-  match = re.search(r'#?(\d+)', nombre_archivo)
-  if match:
-    return int(match.group(1))
-  return 9999
+  """Ordena por (#numero_espiritu, #numero_variante), ej. #70.1 -> (70, 1)."""
+  match_nuevo = re.search(r'#?(\d+)\.(\d+)', nombre_archivo)
+  if match_nuevo:
+    return (int(match_nuevo.group(1)), int(match_nuevo.group(2)))
+  match_simple = re.search(r'#?(\d+)', nombre_archivo)
+  if match_simple:
+    return (int(match_simple.group(1)), 0)
+  return (9999, 0)
 
 
 def limpiar_nombre_archivo(nombre_archivo):
   return os.path.splitext(nombre_archivo)[0]
 
 
+def _formatear_etiqueta(texto_con_guiones):
+  limpio = re.sub(r'[_-]+', ' ', texto_con_guiones).strip()
+  return limpio.title() if limpio else ""
+
+
 def obtener_datos_archivo(nombre_archivo):
-  """Extrae la categoría base completa y detecta correctamente su variante."""
+  """
+  Soporta el formato '#<num>.<var>-<Categoria>_<Variante>' (ej. '#70.1-Nox_Normal.png',
+  '#70.3-Nox_Sin_Tiempo.png') y mantiene compatibilidad con nombres anteriores.
+  """
   nombre_limpio = limpiar_nombre_archivo(nombre_archivo)
-  nombre_sin_num = re.sub(r'^#?\d+\s*[-_]?\s*', '', nombre_limpio).strip()
+
+  # Nuevo formato: #70.1-Nox_Normal o 70.1-Nox_Sin_Tiempo
+  match_formato = re.match(r'^#?\d+\.\d+\s*-\s*(.+)$', nombre_limpio)
+  if match_formato:
+    cuerpo = match_formato.group(1).strip()
+    if "_" in cuerpo:
+      partes = cuerpo.split("_", 1)
+      categoria = _formatear_etiqueta(partes[0])
+      variante = _formatear_etiqueta(partes[1])
+    else:
+      categoria = _formatear_etiqueta(cuerpo)
+      variante = "Normal"
+    return categoria if categoria else "General", variante if variante else "Normal"
+
+  # Formato heredado: #1-Bananin_Huesudo_Afortunado o Bananin Huesudo Dorado
+  nombre_sin_num = re.sub(r'^#?\d+(?:\.\d+)?\s*[-_]?\s*', '', nombre_limpio).strip()
   nombre_lower = nombre_sin_num.lower()
 
-  variante = "Normal"
-  if nombre_lower.endswith("_afortunado") or nombre_lower.endswith(" afortunado"):
-    variante = "Afortunado"
-    nombre_sin_var = re.sub(r'[\s_]+afortunado$', '', nombre_sin_num, flags=re.IGNORECASE).strip()
-  elif nombre_lower.endswith("_maldito") or nombre_lower.endswith(" maldito"):
-    variante = "Maldito"
-    nombre_sin_var = re.sub(r'[\s_]+maldito$', '', nombre_sin_num, flags=re.IGNORECASE).strip()
-  elif nombre_lower.endswith("_dorado") or nombre_lower.endswith(" dorado"):
-    variante = "Dorado"
-    nombre_sin_var = re.sub(r'[\s_]+dorado$', '', nombre_sin_num, flags=re.IGNORECASE).strip()
-  else:
-    nombre_sin_var = nombre_sin_num
+  variantes_conocidas = [
+      "sin_tiempo", "sin tiempo",
+      "afortunado",
+      "maldito",
+      "dorado",
+      "infinito",
+      "normal",
+  ]
+  for var_key in variantes_conocidas:
+    patron = rf'[\s_]+{re.escape(var_key)}$'
+    if re.search(patron, nombre_lower):
+      variante = _formatear_etiqueta(var_key)
+      nombre_sin_var = re.sub(patron, '', nombre_sin_num, flags=re.IGNORECASE).strip()
+      categoria = _formatear_etiqueta(nombre_sin_var)
+      return categoria if categoria else "General", variante
 
-  categoria = nombre_sin_var.replace("_", " ").title()
-  return categoria if categoria else "General", variante
+  categoria = _formatear_etiqueta(nombre_sin_num)
+  return categoria if categoria else "General", "Normal"
 
 
 def obtener_titulo_categoria(nombre_archivo):
@@ -193,11 +224,10 @@ def imagen_a_data_uri(ruta_imagen):
 def obtener_nombre_limpio(nombre_base):
   categoria = obtener_titulo_categoria(nombre_base + ".png")
   variante = obtener_variante(nombre_base + ".png")
-  
+
   if variante == "Normal":
     return categoria
-  else:
-    return f"{categoria} {variante}"
+  return f"{categoria} {variante}"
 
 
 def generar_qr_respaldo_bytes(seleccionados, dominados, lista_todos_archivos):
@@ -272,7 +302,6 @@ def generar_imagen_coleccion(
     mostrar_marcas=True,
     tipo_tarjeta="general",
     usuario_id=None,
-    mostrar_token=False,
 ):
   if not lista_ordenada_archivos:
     img_vacia = Image.new("RGBA", (400, 150), color=(20, 20, 20, 255))
@@ -291,31 +320,29 @@ def generar_imagen_coleccion(
   alto_total = (filas * alto_celda) + padding_superior + 55
 
   if imagen_custom is not None:
-    ruta_fondo = None
-  elif usar_fondo_app and os.path.exists(IMAGEN_FONDO_APP_PATH):
-    ruta_fondo = IMAGEN_FONDO_APP_PATH
-  elif tipo_tarjeta == "categoria" and os.path.exists(IMAGEN_FONDO_CATEGORIA_PATH):
-    ruta_fondo = IMAGEN_FONDO_CATEGORIA_PATH
-  elif tipo_tarjeta == "variante" and os.path.exists(IMAGEN_FONDO_VARIANTE_PATH):
-    ruta_fondo = IMAGEN_FONDO_VARIANTE_PATH
-  else:
-    ruta_fondo = IMAGEN_FONDO_EXPORT_PATH
-
-  if imagen_custom is not None:
     fondo_original = Image.open(imagen_custom).convert("RGBA")
     img_final = fondo_original.resize((ancho_total, alto_total))
-  elif ruta_fondo and os.path.exists(ruta_fondo):
-    fondo_original = Image.open(ruta_fondo).convert("RGBA")
-    img_final = fondo_original.resize((ancho_total, alto_total))
   else:
-    img_final = Image.new(
-        "RGBA", (ancho_total, alto_total), color=(20, 20, 20, 255)
-    )
+    if usar_fondo_app and os.path.exists(IMAGEN_FONDO_APP_PATH):
+      ruta_fondo = IMAGEN_FONDO_APP_PATH
+    elif tipo_tarjeta == "categoria" and os.path.exists(IMAGEN_FONDO_CATEGORIA_PATH):
+      ruta_fondo = IMAGEN_FONDO_CATEGORIA_PATH
+    elif tipo_tarjeta == "variante" and os.path.exists(IMAGEN_FONDO_VARIANTE_PATH):
+      ruta_fondo = IMAGEN_FONDO_VARIANTE_PATH
+    else:
+      ruta_fondo = IMAGEN_FONDO_EXPORT_PATH
+
+    if ruta_fondo and os.path.exists(ruta_fondo):
+      fondo_original = Image.open(ruta_fondo).convert("RGBA")
+      img_final = fondo_original.resize((ancho_total, alto_total))
+    else:
+      img_final = Image.new(
+          "RGBA", (ancho_total, alto_total), color=(20, 20, 20, 255)
+      )
 
   capa_ui = Image.new("RGBA", (ancho_total, alto_total), (0, 0, 0, 0))
   d_ui = ImageDraw.Draw(capa_ui)
 
-  # Marco superior con Azul (#0080FF)
   d_ui.rectangle(
       [padding_lateral, 15, ancho_total - padding_lateral, 75],
       fill=(10, 25, 50, 230),
@@ -337,7 +364,6 @@ def generar_imagen_coleccion(
           width=2,
       )
     else:
-      # Celdas con contorno Azul (#0080FF)
       d_ui.rectangle(
           [x - 5, y - 5, x + 75, y + 100],
           fill=(10, 20, 35, 160),
@@ -363,17 +389,6 @@ def generar_imagen_coleccion(
   pos_qr_y = alto_total - img_qr_pil.height - 15
   img_final.paste(img_qr_pil, (pos_qr_x, pos_qr_y), img_qr_pil)
 
-  # Inserción del Token Pirata a la izquierda del QR si está habilitado
-  if mostrar_token and os.path.exists(TOKEN_ICON_PATH):
-    try:
-      img_token = Image.open(TOKEN_ICON_PATH).convert("RGBA")
-      img_token = img_token.resize((img_qr_pil.width, img_qr_pil.height))
-      pos_token_x = pos_qr_x - img_token.width - 15
-      pos_token_y = pos_qr_y
-      img_final.paste(img_token, (pos_token_x, pos_token_y), img_token)
-    except Exception as e:
-      print(f"Error al pegar el token pirata: {e}")
-
   ruta_fuente = os.path.join(IMG_FOLDER, "BURBANK.ttf")
   try:
     font_principal = ImageFont.truetype(ruta_fuente, 28)
@@ -392,7 +407,7 @@ def generar_imagen_coleccion(
   bbox_msg = d.textbbox((0, 0), texto_qr_msg, font=font_qr_msg)
   w_msg = bbox_msg[2] - bbox_msg[0]
   h_msg = bbox_msg[3] - bbox_msg[1]
-  
+
   pos_msg_x = pos_qr_x + (img_qr_pil.width - w_msg) // 2
   pos_msg_y = pos_qr_y - h_msg - 5
 
@@ -427,7 +442,7 @@ def generar_imagen_coleccion(
     d.text((pos_id_x, 31), texto_id_completo, fill=(200, 220, 255, 255), font=font_id)
 
   total_items = len(lista_ordenada_archivos)
-  
+
   if mostrar_marcas:
     obtenidos_totales = sum(
         1
@@ -549,7 +564,6 @@ if os.path.exists(IMG_FOLDER):
   archivos_ignorar = {
       "check_verde.png",
       "corona.png",
-      "token_pirata.png",
       "signo_exclamacion_vector.png",
       "fondo_app.png",
       "fondo_catalogo.png",
@@ -564,9 +578,9 @@ if os.path.exists(IMG_FOLDER):
       and not f.lower().startswith("fondo_")
       and f.lower() not in archivos_ignorar
   ], key=extraer_numero_orden)
-  
+
   archivos_ordenados = list(archivos_crudos)
-  
+
   archivos_activos_tarjeta = [f for f in archivos_ordenados if not es_proximo(f)]
   todos_los_ids = [limpiar_nombre_archivo(f) for f in archivos_ordenados]
   todos_los_ids_activos = [limpiar_nombre_archivo(f) for f in archivos_activos_tarjeta]
@@ -577,8 +591,13 @@ if os.path.exists(IMG_FOLDER):
     if cat not in categorias_disponibles:
       categorias_disponibles.append(cat)
 
+  variantes_disponibles = list(VARIANTES_BASE)
+  for f in archivos_crudos:
+    var = obtener_variante(f)
+    if var and var not in variantes_disponibles:
+      variantes_disponibles.append(var)
+
   cat_to_ids = {}
-  variantes_disponibles = ["Normal", "Afortunado", "Maldito", "Dorado"]
   var_to_ids = {v: [] for v in variantes_disponibles}
 
   for f in archivos_crudos:
@@ -598,9 +617,9 @@ if os.path.exists(IMG_FOLDER):
     if supabase:
       with str_lit.expander("☁️ Guardar / Cargar en la Nube"):
         user_cloud = str_lit.text_input("ID o Usuario Fortnite:", key="input_user_sb", placeholder="Ej. id_epic")
-        
+
         col_sb1, col_sb2 = str_lit.columns(2)
-        
+
         with col_sb1:
           if str_lit.button("💾 Guardar", use_container_width=True):
             if user_cloud and user_cloud.strip():
@@ -629,7 +648,7 @@ if os.path.exists(IMG_FOLDER):
                 if res_sb.data and len(res_sb.data) > 0:
                   registro = res_sb.data[0]
                   datos = registro.get("datos", {})
-                  
+
                   str_lit.session_state.seleccionados = set(datos.get("seleccionados", []))
                   str_lit.session_state.dominados = set(datos.get("dominados", []))
                   str_lit.session_state.mensaje_restauracion = f"¡Progreso de {user_cloud} cargado desde la nube!"
@@ -655,7 +674,6 @@ if os.path.exists(IMG_FOLDER):
         id_esp in str_lit.session_state.dominados for id_esp in todos_los_ids_activos
     )
 
-
     def toggle_global_chk():
       current_all = all(
           id_esp in str_lit.session_state.seleccionados
@@ -669,14 +687,12 @@ if os.path.exists(IMG_FOLDER):
         for id_esp in todos_los_ids_activos:
           str_lit.session_state.seleccionados.add(id_esp)
 
-
     str_lit.checkbox(
         "✅ Marcar Todos",
         value=is_all_checked,
         key="global_chk",
         on_change=toggle_global_chk,
     )
-
 
     def toggle_global_dom():
       current_all = all(
@@ -689,7 +705,6 @@ if os.path.exists(IMG_FOLDER):
         for id_esp in todos_los_ids_activos:
           str_lit.session_state.seleccionados.add(id_esp)
           str_lit.session_state.dominados.add(id_esp)
-
 
     str_lit.checkbox(
         "👑 Dominar Todos",
@@ -823,7 +838,7 @@ if os.path.exists(IMG_FOLDER):
 
     str_lit.markdown("---")
     str_lit.subheader("💾 Respaldo de Progreso")
-    
+
     qr_bytes_respaldo = generar_qr_respaldo_bytes(
         str_lit.session_state.seleccionados,
         str_lit.session_state.dominados,
@@ -953,7 +968,7 @@ if os.path.exists(IMG_FOLDER):
     grupo_filtrado.append(archivo)
 
   if not grupo_filtrado:
-    str_lit.info(f"No hay espíritus que coincidan con los filtros actuales.")
+    str_lit.info("No hay espíritus que coincidan con los filtros actuales.")
   else:
     cols = str_lit.columns(5)
     for i, archivo in enumerate(grupo_filtrado):
@@ -1039,19 +1054,11 @@ if os.path.exists(IMG_FOLDER):
       help="Activa esta opción para exportar las tarjetas en blanco, sin mostrar qué espíritus tienes obtenidos o dominados."
   )
 
-  col_id, col_token = str_lit.columns([2, 1])
-  with col_id:
-    usuario_id_input = str_lit.text_input(
-        "🆔 (Opcional) Tu ID o Nombre de Usuario para mostrar en las tarjetas",
-        value="",
-        placeholder="Ej. id_epic",
-    )
-  with col_token:
-    mostrar_token_input = str_lit.checkbox(
-        "🪙 Mostrar Token Pirata",
-        value=False,
-        help="Habilita la insignia del token pirata a la izquierda del código QR en las tarjetas."
-    )
+  usuario_id_input = str_lit.text_input(
+      "🆔 (Opcional) Tu ID o Nombre de Usuario para mostrar en las tarjetas",
+      value="",
+      placeholder="Ej. id_epic",
+  )
 
   fondo_custom_usuario = str_lit.file_uploader(
       "🎨 (Opcional) Subir imagen de fondo personalizada para la tarjeta",
@@ -1070,7 +1077,6 @@ if os.path.exists(IMG_FOLDER):
         mostrar_marcas=not modo_plantilla,
         tipo_tarjeta="general",
         usuario_id=usuario_id_input,
-        mostrar_token=mostrar_token_input,
     )
     str_lit.download_button(
         label=(
@@ -1083,14 +1089,14 @@ if os.path.exists(IMG_FOLDER):
     )
 
     str_lit.markdown("---")
-    
+
     # --- EXPANSOR DE TARJETAS POR CATEGORÍA ---
     with str_lit.expander("📁 Tarjetas por Categoría"):
       str_lit.markdown(
           "Despliega y genera únicamente la tarjeta de la categoría que"
           " necesites para optimizar el rendimiento:"
       )
-      
+
       for cat in categorias_disponibles:
         archivos_cat = [
             f for f in archivos_activos_tarjeta if obtener_titulo_categoria(f) == cat
@@ -1100,7 +1106,7 @@ if os.path.exists(IMG_FOLDER):
             col_info, col_btn = str_lit.columns([2, 1])
             with col_info:
               str_lit.markdown(f"**Categoría: {cat}** ({len(archivos_cat)} espíritus)")
-            
+
             with col_btn:
               if str_lit.button(f"📥 Generar {cat}", key=f"gen_btn_cat_{cat}"):
                 with str_lit.spinner(f"Generando tarjeta de {cat}..."):
@@ -1115,7 +1121,6 @@ if os.path.exists(IMG_FOLDER):
                       mostrar_marcas=not modo_plantilla,
                       tipo_tarjeta="categoria",
                       usuario_id=usuario_id_input,
-                      mostrar_token=mostrar_token_input,
                   )
                 str_lit.download_button(
                     label=f"💾 Descargar {cat}.png",
@@ -1132,7 +1137,7 @@ if os.path.exists(IMG_FOLDER):
           "Despliega y genera únicamente la tarjeta de la variante que"
           " necesites:"
       )
-      
+
       for var in variantes_disponibles:
         archivos_var = [
             f for f in archivos_activos_tarjeta if obtener_variante(f) == var
@@ -1142,7 +1147,7 @@ if os.path.exists(IMG_FOLDER):
             col_info_v, col_btn_v = str_lit.columns([2, 1])
             with col_info_v:
               str_lit.markdown(f"**Variante: {var}** ({len(archivos_var)} espíritus)")
-            
+
             with col_btn_v:
               if str_lit.button(f"📥 Generar {var}", key=f"gen_btn_var_{var}"):
                 with str_lit.spinner(f"Generando tarjeta de {var}..."):
@@ -1157,7 +1162,6 @@ if os.path.exists(IMG_FOLDER):
                       mostrar_marcas=not modo_plantilla,
                       tipo_tarjeta="variante",
                       usuario_id=usuario_id_input,
-                      mostrar_token=mostrar_token_input,
                   )
                 str_lit.download_button(
                     label=f"💾 Descargar {var}.png",
@@ -1221,7 +1225,6 @@ if os.path.exists(IMG_FOLDER):
         mostrar_marcas=not modo_plantilla,
         tipo_tarjeta="general",
         usuario_id=usuario_id_input,
-        mostrar_token=mostrar_token_input,
     )
     str_lit.download_button(
         label=(
