@@ -294,17 +294,15 @@ def leer_progreso_desde_imagen(imagen_bytes, lista_todos_archivos):
   return None, None
 
 
-def generar_imagen_coleccion(
-    lista_ordenada_archivos,
-    seleccionados,
-    dominados,
-    todos_los_archivos_global,
-    titulo_personalizado=None,
-    usar_fondo_app=False,
-    imagen_custom=None,
-    mostrar_marcas=True,
-    tipo_tarjeta="general",
-    usuario_id=None,
+def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=True):
+  """Devuelve True si el espíritu es nuevo y no está marcado como obtenido/dominado."""
+  if not es_espiritu_nuevo(archivo):
+    return False
+  if mostrar_marcas:
+    nombre_base = limpiar_nombre_archivo(archivo)
+    if nombre_base in seleccionados or nombre_base in dominados:
+      return False
+  return True
 ):
   if not lista_ordenada_archivos:
     img_vacia = Image.new("RGBA", (400, 150), color=(20, 20, 20, 255))
@@ -524,7 +522,8 @@ def generar_imagen_coleccion(
     img_final.paste(img_espiritu, (x, y), img_espiritu)
 
     if es_espiritu_nuevo(archivo):
-      if img_nuevo:
+      if debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas):
+        if img_nuevo:
         pos_nuevo_x = x + 70 - img_nuevo.width + 2
         pos_nuevo_y = y - 3
         img_final.paste(img_nuevo, (pos_nuevo_x, pos_nuevo_y), img_nuevo)
