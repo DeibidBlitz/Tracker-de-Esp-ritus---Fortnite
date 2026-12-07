@@ -17,11 +17,11 @@ str_lit.set_page_config(
 
 # --- CONEXIÓN A SUPABASE ---
 try:
-    url: str = str_lit.secrets["supabase"]["url"]
-    key: str = str_lit.secrets["supabase"]["key"]
-    supabase: Client = create_client(url, key)
+  url: str = str_lit.secrets["supabase"]["url"]
+  key: str = str_lit.secrets["supabase"]["key"]
+  supabase: Client = create_client(url, key)
 except Exception as e:
-    supabase = None
+  supabase = None
 
 # --- CONFIGURACIÓN DE CARPETAS Y ARCHIVOS ---
 IMG_FOLDER = "imagenes"
@@ -35,7 +35,7 @@ NUEVO_ICON_PATH = os.path.join(IMG_FOLDER, "signo_exclamacion_vector.png")
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = { }
+CATEGORIAS_NUEVAS = set()
 VARIANTES_NUEVAS = {"infinito", "sin tiempo"}
 
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
@@ -119,15 +119,18 @@ if not os.path.exists(IMG_FOLDER):
 
 # --- FUNCIONES AUXILIARES ---
 def es_proximo(nombre_archivo):
-  return "proximo" in nombre_archivo.lower() or "prox_" in nombre_archivo.lower()
+  return (
+      "proximo" in nombre_archivo.lower()
+      or "prox_" in nombre_archivo.lower()
+  )
 
 
 def extraer_numero_orden(nombre_archivo):
   """Ordena por (#numero_espiritu, #numero_variante), ej. #70.1 -> (70, 1)."""
-  match_nuevo = re.search(r'#?(\d+)\.(\d+)', nombre_archivo)
+  match_nuevo = re.search(r"#?(\d+)\.(\d+)", nombre_archivo)
   if match_nuevo:
     return (int(match_nuevo.group(1)), int(match_nuevo.group(2)))
-  match_simple = re.search(r'#?(\d+)', nombre_archivo)
+  match_simple = re.search(r"#?(\d+)", nombre_archivo)
   if match_simple:
     return (int(match_simple.group(1)), 0)
   return (9999, 0)
@@ -138,7 +141,7 @@ def limpiar_nombre_archivo(nombre_archivo):
 
 
 def _formatear_etiqueta(texto_con_guiones):
-  limpio = re.sub(r'[_-]+', ' ', texto_con_guiones).strip()
+  limpio = re.sub(r"[_-]+", " ", texto_con_guiones).strip()
   return limpio.title() if limpio else ""
 
 
@@ -150,7 +153,7 @@ def obtener_datos_archivo(nombre_archivo):
   nombre_limpio = limpiar_nombre_archivo(nombre_archivo)
 
   # Nuevo formato: #70.1-Nox_Normal o 70.1-Nox_Sin_Tiempo
-  match_formato = re.match(r'^#?\d+\.\d+\s*-\s*(.+)$', nombre_limpio)
+  match_formato = re.match(r"^#?\d+\.\d+\s*-\s*(.+)$", nombre_limpio)
   if match_formato:
     cuerpo = match_formato.group(1).strip()
     if "_" in cuerpo:
@@ -160,14 +163,20 @@ def obtener_datos_archivo(nombre_archivo):
     else:
       categoria = _formatear_etiqueta(cuerpo)
       variante = "Normal"
-    return categoria if categoria else "General", variante if variante else "Normal"
+    return (
+        categoria if categoria else "General",
+        variante if variante else "Normal",
+    )
 
   # Formato heredado: #1-Bananin_Huesudo_Afortunado o Bananin Huesudo Dorado
-  nombre_sin_num = re.sub(r'^#?\d+(?:\.\d+)?\s*[-_]?\s*', '', nombre_limpio).strip()
+  nombre_sin_num = re.sub(
+      r"^#?\d+(?:\.\d+)?\s*[-_]?\s*", "", nombre_limpio
+  ).strip()
   nombre_lower = nombre_sin_num.lower()
 
   variantes_conocidas = [
-      "sin_tiempo", "sin tiempo",
+      "sin_tiempo",
+      "sin tiempo",
       "afortunado",
       "maldito",
       "dorado",
@@ -175,10 +184,12 @@ def obtener_datos_archivo(nombre_archivo):
       "normal",
   ]
   for var_key in variantes_conocidas:
-    patron = rf'[\s_]+{re.escape(var_key)}$'
+    patron = rf"[\s_]+{re.escape(var_key)}$"
     if re.search(patron, nombre_lower):
       variante = _formatear_etiqueta(var_key)
-      nombre_sin_var = re.sub(patron, '', nombre_sin_num, flags=re.IGNORECASE).strip()
+      nombre_sin_var = re.sub(
+          patron, "", nombre_sin_num, flags=re.IGNORECASE
+      ).strip()
       categoria = _formatear_etiqueta(nombre_sin_var)
       return categoria if categoria else "General", variante
 
@@ -200,6 +211,19 @@ def es_espiritu_nuevo(nombre_archivo):
   """Indica si el espíritu pertenece a una categoría o variante marcada como nueva."""
   cat, var = obtener_datos_archivo(nombre_archivo)
   return cat.lower() in CATEGORIAS_NUEVAS or var.lower() in VARIANTES_NUEVAS
+
+
+def debe_mostrar_alerta_nuevo(
+    archivo, seleccionados, dominados, mostrar_marcas=True
+):
+  """Oculta la alerta de espíritu nuevo en la plantilla si ya está marcado (obtenido o dominado)."""
+  if not es_espiritu_nuevo(archivo):
+    return False
+  if mostrar_marcas:
+    nombre_base = limpiar_nombre_archivo(archivo)
+    if nombre_base in seleccionados or nombre_base in dominados:
+      return False
+  return True
 
 
 def obtener_icono_nuevo_redimensionado(factor=0.07, tamano_max=22, tamano_min=14):
@@ -255,7 +279,9 @@ def generar_qr_respaldo_bytes(seleccionados, dominados, lista_todos_archivos):
   )
   qr_gen.add_data(datos_qr)
   qr_gen.make(fit=True)
-  img_qr = qr_gen.make_image(fill_color="black", back_color="white").convert("RGB")
+  img_qr = qr_gen.make_image(fill_color="black", back_color="white").convert(
+      "RGB"
+  )
 
   buf = io.BytesIO()
   img_qr.save(buf, format="PNG")
@@ -294,15 +320,17 @@ def leer_progreso_desde_imagen(imagen_bytes, lista_todos_archivos):
   return None, None
 
 
-def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=True):
-  """Devuelve True si el espíritu es nuevo y no está marcado como obtenido/dominado."""
-  if not es_espiritu_nuevo(archivo):
-    return False
-  if mostrar_marcas:
-    nombre_base = limpiar_nombre_archivo(archivo)
-    if nombre_base in seleccionados or nombre_base in dominados:
-      return False
-  return True
+def generar_imagen_coleccion(
+    lista_ordenada_archivos,
+    seleccionados,
+    dominados,
+    todos_los_archivos_global,
+    titulo_personalizado=None,
+    usar_fondo_app=False,
+    imagen_custom=None,
+    mostrar_marcas=True,
+    tipo_tarjeta="general",
+    usuario_id=None,
 ):
   if not lista_ordenada_archivos:
     img_vacia = Image.new("RGBA", (400, 150), color=(20, 20, 20, 255))
@@ -326,9 +354,13 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
   else:
     if usar_fondo_app and os.path.exists(IMAGEN_FONDO_APP_PATH):
       ruta_fondo = IMAGEN_FONDO_APP_PATH
-    elif tipo_tarjeta == "categoria" and os.path.exists(IMAGEN_FONDO_CATEGORIA_PATH):
+    elif tipo_tarjeta == "categoria" and os.path.exists(
+        IMAGEN_FONDO_CATEGORIA_PATH
+    ):
       ruta_fondo = IMAGEN_FONDO_CATEGORIA_PATH
-    elif tipo_tarjeta == "variante" and os.path.exists(IMAGEN_FONDO_VARIANTE_PATH):
+    elif tipo_tarjeta == "variante" and os.path.exists(
+        IMAGEN_FONDO_VARIANTE_PATH
+    ):
       ruta_fondo = IMAGEN_FONDO_VARIANTE_PATH
     else:
       ruta_fondo = IMAGEN_FONDO_EXPORT_PATH
@@ -382,9 +414,9 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
   )
   qr_gen.add_data(LINKTREE_URL)
   qr_gen.make(fit=True)
-  img_qr_pil = qr_gen.make_image(fill_color="black", back_color="white").convert(
-      "RGBA"
-  )
+  img_qr_pil = qr_gen.make_image(
+      fill_color="black", back_color="white"
+  ).convert("RGBA")
 
   pos_qr_x = ancho_total - padding_lateral - img_qr_pil.width - 10
   pos_qr_y = alto_total - img_qr_pil.height - 15
@@ -412,8 +444,18 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
   pos_msg_x = pos_qr_x + (img_qr_pil.width - w_msg) // 2
   pos_msg_y = pos_qr_y - h_msg - 5
 
-  d.text((pos_msg_x + 1, pos_msg_y + 1), texto_qr_msg, fill=(0, 0, 0, 255), font=font_qr_msg)
-  d.text((pos_msg_x, pos_msg_y), texto_qr_msg, fill=(255, 255, 255, 255), font=font_qr_msg)
+  d.text(
+      (pos_msg_x + 1, pos_msg_y + 1),
+      texto_qr_msg,
+      fill=(0, 0, 0, 255),
+      font=font_qr_msg,
+  )
+  d.text(
+      (pos_msg_x, pos_msg_y),
+      texto_qr_msg,
+      fill=(255, 255, 255, 255),
+      font=font_qr_msg,
+  )
 
   texto_titulo = (
       titulo_personalizado
@@ -439,8 +481,15 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
     bbox_id = d.textbbox((0, 0), texto_id_completo, font=font_id)
     w_id = bbox_id[2] - bbox_id[0]
     pos_id_x = (ancho_total - w_id) // 2
-    d.text((pos_id_x + 1, 32), texto_id_completo, fill=(0, 0, 0, 255), font=font_id)
-    d.text((pos_id_x, 31), texto_id_completo, fill=(200, 220, 255, 255), font=font_id)
+    d.text(
+        (pos_id_x + 1, 32), texto_id_completo, fill=(0, 0, 0, 255), font=font_id
+    )
+    d.text(
+        (pos_id_x, 31),
+        texto_id_completo,
+        fill=(200, 220, 255, 255),
+        font=font_id,
+    )
 
   total_items = len(lista_ordenada_archivos)
 
@@ -451,7 +500,9 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
         if limpiar_nombre_archivo(f) in seleccionados
     )
     dominados_totales = sum(
-        1 for f in lista_ordenada_archivos if limpiar_nombre_archivo(f) in dominados
+        1
+        for f in lista_ordenada_archivos
+        if limpiar_nombre_archivo(f) in dominados
     )
 
     pos_x_base = ancho_total - padding_lateral - 215
@@ -474,7 +525,9 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
       img_final.paste(img_check_mini, (current_x, pos_y_iconos), img_check_mini)
       current_x += 26
     else:
-      d.text((current_x, pos_y_texto), "✓", fill=(0, 128, 255), font=font_contador)
+      d.text(
+          (current_x, pos_y_texto), "✓", fill=(0, 128, 255), font=font_contador
+      )
       current_x += 20
 
     d.text(
@@ -512,7 +565,9 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
       if os.path.exists(CORONA_ICON_PATH)
       else None
   )
-  img_nuevo = obtener_icono_nuevo_redimensionado(factor=0.07, tamano_max=20, tamano_min=14)
+  img_nuevo = obtener_icono_nuevo_redimensionado(
+      factor=0.07, tamano_max=20, tamano_min=14
+  )
 
   for i, archivo in enumerate(lista_ordenada_archivos):
     ruta = os.path.join(IMG_FOLDER, archivo)
@@ -521,14 +576,19 @@ def debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas=
     y = padding_superior + (i // columnas) * alto_celda + 10
     img_final.paste(img_espiritu, (x, y), img_espiritu)
 
-    if es_espiritu_nuevo(archivo):
-      if debe_mostrar_alerta_nuevo(archivo, seleccionados, dominados, mostrar_marcas):
-        if img_nuevo:
+    if debe_mostrar_alerta_nuevo(
+        archivo, seleccionados, dominados, mostrar_marcas
+    ):
+      if img_nuevo:
         pos_nuevo_x = x + 70 - img_nuevo.width + 2
         pos_nuevo_y = y - 3
         img_final.paste(img_nuevo, (pos_nuevo_x, pos_nuevo_y), img_nuevo)
       else:
-        d.ellipse([x + 56, y - 2, x + 72, y + 14], fill=(255, 220, 0, 255), outline=(0, 0, 0, 255))
+        d.ellipse(
+            [x + 56, y - 2, x + 72, y + 14],
+            fill=(255, 220, 0, 255),
+            outline=(0, 0, 0, 255),
+        )
         d.text((x + 62, y), "!", fill=(0, 0, 0, 255))
 
     if mostrar_marcas:
@@ -572,20 +632,25 @@ if os.path.exists(IMG_FOLDER):
       "fondo_categoria.png",
       "fondo_variante.png",
   }
-  archivos_crudos = sorted([
-      f
-      for f in os.listdir(IMG_FOLDER)
-      if f.lower().endswith((".png", ".jpg", ".jpeg"))
-      and not f.startswith("num_")
-      and not f.lower().startswith("fondo_")
-      and f.lower() not in archivos_ignorar
-  ], key=extraer_numero_orden)
+  archivos_crudos = sorted(
+      [
+          f
+          for f in os.listdir(IMG_FOLDER)
+          if f.lower().endswith((".png", ".jpg", ".jpeg"))
+          and not f.startswith("num_")
+          and not f.lower().startswith("fondo_")
+          and f.lower() not in archivos_ignorar
+      ],
+      key=extraer_numero_orden,
+  )
 
   archivos_ordenados = list(archivos_crudos)
 
   archivos_activos_tarjeta = [f for f in archivos_ordenados if not es_proximo(f)]
   todos_los_ids = [limpiar_nombre_archivo(f) for f in archivos_ordenados]
-  todos_los_ids_activos = [limpiar_nombre_archivo(f) for f in archivos_activos_tarjeta]
+  todos_los_ids_activos = [
+      limpiar_nombre_archivo(f) for f in archivos_activos_tarjeta
+  ]
 
   categorias_disponibles = []
   for f in archivos_crudos:
@@ -618,7 +683,11 @@ if os.path.exists(IMG_FOLDER):
 
     if supabase:
       with str_lit.expander("☁️ Guardar / Cargar en la Nube"):
-        user_cloud = str_lit.text_input("ID o Usuario Fortnite:", key="input_user_sb", placeholder="Ej. id_epic")
+        user_cloud = str_lit.text_input(
+            "ID o Usuario Fortnite:",
+            key="input_user_sb",
+            placeholder="Ej. id_epic",
+        )
 
         col_sb1, col_sb2 = str_lit.columns(2)
 
@@ -627,15 +696,19 @@ if os.path.exists(IMG_FOLDER):
             if user_cloud and user_cloud.strip():
               try:
                 datos_json = {
-                    "seleccionados": list(str_lit.session_state.seleccionados),
-                    "dominados": list(str_lit.session_state.dominados)
+                    "seleccionados": list(
+                        str_lit.session_state.seleccionados
+                    ),
+                    "dominados": list(str_lit.session_state.dominados),
                 }
                 data_upsert = {
                     "usuario": user_cloud.strip(),
                     "puntuacion": len(str_lit.session_state.seleccionados),
-                    "datos": datos_json
+                    "datos": datos_json,
                 }
-                supabase.table("progreso_usuarios").upsert(data_upsert, on_conflict="usuario").execute()
+                supabase.table("progreso_usuarios").upsert(
+                    data_upsert, on_conflict="usuario"
+                ).execute()
                 str_lit.success("¡Guardado exitoso!")
               except Exception as err:
                 str_lit.error(f"Error al guardar: {err}")
@@ -646,14 +719,25 @@ if os.path.exists(IMG_FOLDER):
           if str_lit.button("📂 Cargar", use_container_width=True):
             if user_cloud and user_cloud.strip():
               try:
-                res_sb = supabase.table("progreso_usuarios").select("*").eq("usuario", user_cloud.strip()).execute()
+                res_sb = (
+                    supabase.table("progreso_usuarios")
+                    .select("*")
+                    .eq("usuario", user_cloud.strip())
+                    .execute()
+                )
                 if res_sb.data and len(res_sb.data) > 0:
                   registro = res_sb.data[0]
                   datos = registro.get("datos", {})
 
-                  str_lit.session_state.seleccionados = set(datos.get("seleccionados", []))
-                  str_lit.session_state.dominados = set(datos.get("dominados", []))
-                  str_lit.session_state.mensaje_restauracion = f"¡Progreso de {user_cloud} cargado desde la nube!"
+                  str_lit.session_state.seleccionados = set(
+                      datos.get("seleccionados", [])
+                  )
+                  str_lit.session_state.dominados = set(
+                      datos.get("dominados", [])
+                  )
+                  str_lit.session_state.mensaje_restauracion = (
+                      f"¡Progreso de {user_cloud} cargado desde la nube!"
+                  )
                   str_lit.rerun()
                 else:
                   str_lit.error("Usuario no encontrado.")
@@ -670,16 +754,22 @@ if os.path.exists(IMG_FOLDER):
 
     str_lit.markdown("**Modo de Visualización**")
     modo_visualizacion = str_lit.selectbox(
-        "Modo", ["Por Categoría", "Por Variante"], label_visibility="collapsed", key="modo_visualizacion", on_change=al_cambiar_modo
+        "Modo",
+        ["Por Categoría", "Por Variante"],
+        label_visibility="collapsed",
+        key="modo_visualizacion",
+        on_change=al_cambiar_modo,
     )
 
     str_lit.markdown("---")
 
     is_all_checked = all(
-        id_esp in str_lit.session_state.seleccionados for id_esp in todos_los_ids_activos
+        id_esp in str_lit.session_state.seleccionados
+        for id_esp in todos_los_ids_activos
     )
     is_all_dom = all(
-        id_esp in str_lit.session_state.dominados for id_esp in todos_los_ids_activos
+        id_esp in str_lit.session_state.dominados
+        for id_esp in todos_los_ids_activos
     )
 
     def toggle_global_chk():
@@ -704,7 +794,8 @@ if os.path.exists(IMG_FOLDER):
 
     def toggle_global_dom():
       current_all = all(
-          id_esp in str_lit.session_state.dominados for id_esp in todos_los_ids_activos
+          id_esp in str_lit.session_state.dominados
+          for id_esp in todos_los_ids_activos
       )
       if current_all:
         for id_esp in todos_los_ids_activos:
@@ -764,7 +855,9 @@ if os.path.exists(IMG_FOLDER):
 
         def make_toggle_cat_dom(c_ids):
           def callback():
-            curr_all = all(i in str_lit.session_state.dominados for i in c_ids)
+            curr_all = all(
+                i in str_lit.session_state.dominados for i in c_ids
+            )
             if curr_all:
               for i in c_ids:
                 str_lit.session_state.dominados.discard(i)
@@ -826,7 +919,9 @@ if os.path.exists(IMG_FOLDER):
 
         def make_toggle_var_dom(v_ids):
           def callback():
-            curr_all = all(i in str_lit.session_state.dominados for i in v_ids)
+            curr_all = all(
+                i in str_lit.session_state.dominados for i in v_ids
+            )
             if curr_all:
               for i in v_ids:
                 str_lit.session_state.dominados.discard(i)
@@ -850,14 +945,14 @@ if os.path.exists(IMG_FOLDER):
     qr_bytes_respaldo = generar_qr_respaldo_bytes(
         str_lit.session_state.seleccionados,
         str_lit.session_state.dominados,
-        archivos_activos_tarjeta
+        archivos_activos_tarjeta,
     )
     str_lit.download_button(
         label="📥 Descargar QR de Respaldo",
         data=qr_bytes_respaldo,
         file_name="qr_respaldo_espiritus.png",
         mime="image/png",
-        help="Guarda esta imagen para restaurar tu progreso más adelante."
+        help="Guarda esta imagen para restaurar tu progreso más adelante.",
     )
 
     str_lit.markdown("")
@@ -883,14 +978,16 @@ if os.path.exists(IMG_FOLDER):
           str_lit.session_state.dominados = set(dom_recuperados)
           str_lit.session_state.file_uploader_key += 1
           str_lit.session_state.mensaje_restauracion = (
-              f"Se ha leído correctamente. ¡Progreso restaurado! "
-              f"({len(sel_recuperados)} obtenidos, {len(dom_recuperados)} dominados)"
+              "Se ha leído correctamente. ¡Progreso restaurado! "
+              f"({len(sel_recuperados)} obtenidos, {len(dom_recuperados)}"
+              " dominados)"
           )
           str_lit.rerun()
         else:
           str_lit.session_state.mensaje_restauracion = None
           str_lit.error(
-              "No se pudo detectar ningún código QR válido de progreso en esta imagen."
+              "No se pudo detectar ningún código QR válido de progreso en esta"
+              " imagen."
           )
 
     if str_lit.session_state.mensaje_restauracion:
@@ -915,14 +1012,18 @@ if os.path.exists(IMG_FOLDER):
     str_lit.metric(label="Total Registrados", value=total_espiritus)
   with col_m2:
     porcentaje_obtenidos = (
-        (obtenidos_count / total_espiritus) * 100 if total_espiritus > 0 else 0
+        (obtenidos_count / total_espiritus) * 100
+        if total_espiritus > 0
+        else 0
     )
     str_lit.metric(
         label=f"Obtenidos ({porcentaje_obtenidos:.1f}%)", value=obtenidos_count
     )
   with col_m3:
     porcentaje_dominados = (
-        (dominados_count / total_espiritus) * 100 if total_espiritus > 0 else 0
+        (dominados_count / total_espiritus) * 100
+        if total_espiritus > 0
+        else 0
     )
     str_lit.metric(
         label=f"Dominados ({porcentaje_dominados:.1f}%)", value=dominados_count
@@ -945,11 +1046,13 @@ if os.path.exists(IMG_FOLDER):
         "Categoría principal",
         categorias_disponibles,
         key="select_cat_principal_vista",
-        label_visibility="collapsed"
+        label_visibility="collapsed",
     )
     str_lit.markdown(f"### Categoría: {cat_seleccionada_principal}")
     archivos_fuente = [
-        f for f in archivos_ordenados if obtener_titulo_categoria(f) == cat_seleccionada_principal
+        f
+        for f in archivos_ordenados
+        if obtener_titulo_categoria(f) == cat_seleccionada_principal
     ]
   else:
     str_lit.markdown("🎨 **Selecciona la variante a visualizar:**")
@@ -957,11 +1060,13 @@ if os.path.exists(IMG_FOLDER):
         "Variante principal",
         variantes_disponibles,
         key="select_var_principal_vista",
-        label_visibility="collapsed"
+        label_visibility="collapsed",
     )
     str_lit.markdown(f"### Variante: {var_seleccionada_principal}")
     archivos_fuente = [
-        f for f in archivos_ordenados if obtener_variante(f) == var_seleccionada_principal
+        f
+        for f in archivos_ordenados
+        if obtener_variante(f) == var_seleccionada_principal
     ]
 
   # La lista vive en un placeholder: al cambiar de vista se vacia la
@@ -1005,7 +1110,9 @@ if os.path.exists(IMG_FOLDER):
           if es_nuevo and os.path.exists(NUEVO_ICON_PATH):
             badge_nuevo_html = (
                 f"<img src='{imagen_a_data_uri(NUEVO_ICON_PATH)}' "
-                "style='position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; object-fit: contain; pointer-events: none;'>"
+                "style='position: absolute; top: -4px; right: -4px; width:"
+                " 18px; height: 18px; object-fit: contain; pointer-events:"
+                " none;'>"
             )
 
           if proximo_lanzamiento:
@@ -1035,7 +1142,10 @@ if os.path.exists(IMG_FOLDER):
             with c_btn1:
               etiqueta_chk = "Obtenido ✅" if is_checked else "Obtener ⬜"
               if str_lit.button(
-                  etiqueta_chk, key=f"chk_{nombre_base}", use_container_width=True, help="Marcar como obtenido"
+                  etiqueta_chk,
+                  key=f"chk_{nombre_base}",
+                  use_container_width=True,
+                  help="Marcar como obtenido",
               ):
                 str_lit.session_state.mensaje_restauracion = None
                 if is_checked:
@@ -1050,7 +1160,10 @@ if os.path.exists(IMG_FOLDER):
               etiqueta_dom = "Dominado 👑" if is_dom else "Dominar ⬜"
               if is_checked:
                 if str_lit.button(
-                    etiqueta_dom, key=f"dom_{nombre_base}", use_container_width=True, help="Marcar como dominado"
+                    etiqueta_dom,
+                    key=f"dom_{nombre_base}",
+                    use_container_width=True,
+                    help="Marcar como dominado",
                 ):
                   str_lit.session_state.mensaje_restauracion = None
                   if is_dom:
@@ -1064,16 +1177,20 @@ if os.path.exists(IMG_FOLDER):
                     key=f"dom_{nombre_base}",
                     disabled=True,
                     use_container_width=True,
-                    help="Primero debes marcarlo como obtenido"
+                    help="Primero debes marcarlo como obtenido",
                 )
 
   str_lit.markdown("---")
   str_lit.subheader("🖼️ Generar Tarjetas de Colección")
 
   modo_plantilla = str_lit.checkbox(
-      "🖨️ Modo Plantilla Limpia (Ocultar marcados, coronas y contadores de progreso)",
+      "🖨️ Modo Plantilla Limpia (Ocultar marcados, coronas y contadores de"
+      " progreso)",
       value=False,
-      help="Activa esta opción para exportar las tarjetas en blanco, sin mostrar qué espíritus tienes obtenidos o dominados."
+      help=(
+          "Activa esta opción para exportar las tarjetas en blanco, sin mostrar"
+          " qué espíritus tienes obtenidos o dominados."
+      ),
   )
 
   usuario_id_input = str_lit.text_input(
@@ -1121,13 +1238,17 @@ if os.path.exists(IMG_FOLDER):
 
       for cat in categorias_disponibles:
         archivos_cat = [
-            f for f in archivos_activos_tarjeta if obtener_titulo_categoria(f) == cat
+            f
+            for f in archivos_activos_tarjeta
+            if obtener_titulo_categoria(f) == cat
         ]
         if archivos_cat:
           with str_lit.container():
             col_info, col_btn = str_lit.columns([2, 1])
             with col_info:
-              str_lit.markdown(f"**Categoría: {cat}** ({len(archivos_cat)} espíritus)")
+              str_lit.markdown(
+                  f"**Categoría: {cat}** ({len(archivos_cat)} espíritus)"
+              )
 
             with col_btn:
               if str_lit.button(f"📥 Generar {cat}", key=f"gen_btn_cat_{cat}"):
@@ -1168,7 +1289,9 @@ if os.path.exists(IMG_FOLDER):
           with str_lit.container():
             col_info_v, col_btn_v = str_lit.columns([2, 1])
             with col_info_v:
-              str_lit.markdown(f"**Variante: {var}** ({len(archivos_var)} espíritus)")
+              str_lit.markdown(
+                  f"**Variante: {var}** ({len(archivos_var)} espíritus)"
+              )
 
             with col_btn_v:
               if str_lit.button(f"📥 Generar {var}", key=f"gen_btn_var_{var}"):
@@ -1194,14 +1317,17 @@ if os.path.exists(IMG_FOLDER):
                 )
             str_lit.markdown("---")
 
-    str_lit.markdown("#### ✨ Crear Tarjeta Personalizada (Múltiples Categorías/Variantes)")
+    str_lit.markdown(
+        "#### ✨ Crear Tarjeta Personalizada (Múltiples Categorías/Variantes)"
+    )
 
     # --- MENÚS PLEGABLES PARA SELECCIONAR CATEGORÍAS Y VARIANTES ---
     with str_lit.expander(
         "🛠 Seleccionar categorías y variantes para tarjeta a medida"
     ):
       str_lit.markdown(
-          "Selecciona las categorías y/o variantes que desees incluir en tu tarjeta personalizada:"
+          "Selecciona las categorías y/o variantes que desees incluir en tu"
+          " tarjeta personalizada:"
       )
 
       str_lit.markdown("### 📁 Seleccionar por Categoría")
@@ -1222,7 +1348,10 @@ if os.path.exists(IMG_FOLDER):
       f_id = limpiar_nombre_archivo(archivo)
       cat_actual = obtener_titulo_categoria(archivo)
       var_actual = obtener_variante(archivo)
-      if cat_actual in categorias_custom_seleccionadas or var_actual in variantes_custom_seleccionadas:
+      if (
+          cat_actual in categorias_custom_seleccionadas
+          or var_actual in variantes_custom_seleccionadas
+      ):
         ids_custom_dinamicos.add(f_id)
 
     archivos_custom_finales = [
