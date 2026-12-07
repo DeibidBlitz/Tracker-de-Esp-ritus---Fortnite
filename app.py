@@ -35,7 +35,7 @@ NUEVO_ICON_PATH = os.path.join(IMG_FOLDER, "signo_exclamacion_vector.png")
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {"fin"}
+CATEGORIAS_NUEVAS = {}
 VARIANTES_NUEVAS = {"infinito", "sin tiempo"}
 
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
