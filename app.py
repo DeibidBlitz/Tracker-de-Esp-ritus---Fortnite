@@ -32,6 +32,10 @@ IMAGEN_FONDO_VARIANTE_PATH = os.path.join(IMG_FOLDER, "fondo_variante.png")
 CHECK_ICON_PATH = os.path.join(IMG_FOLDER, "check_verde.png")
 CORONA_ICON_PATH = os.path.join(IMG_FOLDER, "corona.png")
 NUEVO_ICON_PATH = os.path.join(IMG_FOLDER, "signo_exclamacion_vector.png")
+NIVEL_ICON_PATHS = {
+    nivel: os.path.join(IMG_FOLDER, f"Niv_{nivel}.png")
+    for nivel in range(1, 6)
+}
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
@@ -39,6 +43,7 @@ CATEGORIAS_NUEVAS = {"fin"}
 VARIANTES_NUEVAS = {"infinito", "sin tiempo"}
 
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
+NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
 
 # --- ESTILOS CSS Y FONDO DE LA APP (CON CONTRASTE MEJORADO PARA TEXTOS) ---
 if os.path.exists(IMAGEN_FONDO_APP_PATH):
@@ -101,6 +106,9 @@ if "seleccionados" not in str_lit.session_state:
 if "dominados" not in str_lit.session_state:
   str_lit.session_state.dominados = set()
 
+if "niveles" not in str_lit.session_state:
+  str_lit.session_state.niveles = {}
+
 if "file_uploader_key" not in str_lit.session_state:
   str_lit.session_state.file_uploader_key = 0
 
@@ -152,7 +160,6 @@ def obtener_datos_archivo(nombre_archivo):
   """
   nombre_limpio = limpiar_nombre_archivo(nombre_archivo)
 
-  # Nuevo formato: #70.1-Nox_Normal o 70.1-Nox_Sin_Tiempo
   match_formato = re.match(r"^#?\d+\.\d+\s*-\s*(.+)$", nombre_limpio)
   if match_formato:
     cuerpo = match_formato.group(1).strip()
@@ -168,7 +175,6 @@ def obtener_datos_archivo(nombre_archivo):
         variante if variante else "Normal",
     )
 
-  # Formato heredado: #1-Bananin_Huesudo_Afortunado o Bananin Huesudo Dorado
   nombre_sin_num = re.sub(
       r"^#?\d+(?:\.\d+)?\s*[-_]?\s*", "", nombre_limpio
   ).strip()
@@ -238,6 +244,24 @@ def obtener_icono_nuevo_redimensionado(factor=0.07, tamano_max=22, tamano_min=14
   except Exception as e:
     print(f"Error cargando ícono de nuevo: {e}")
     return None
+
+
+def cargar_imagenes_nivel(ancho_max=66, alto_max=16):
+  """Carga y redimensiona proporcionalmente las imágenes Niv_1.png a Niv_5.png."""
+  iconos_nivel = {}
+  for nivel, ruta in NIVEL_ICON_PATHS.items():
+    if os.path.exists(ruta):
+      try:
+        img = Image.open(ruta).convert("RGBA")
+        escala = min(ancho_max / img.width, alto_max / img.height)
+        nuevo_w = max(1, int(round(img.width * escala)))
+        nuevo_h = max(1, int(round(img.height * escala)))
+        iconos_nivel[nivel] = img.resize(
+            (nuevo_w, nuevo_h), Image.Resampling.LANCZOS
+        )
+      except Exception as e:
+        print(f"Error cargando {ruta}: {e}")
+  return iconos_nivel
 
 
 def imagen_a_data_uri(ruta_imagen):
@@ -331,6 +355,7 @@ def generar_imagen_coleccion(
     mostrar_marcas=True,
     tipo_tarjeta="general",
     usuario_id=None,
+    niveles=None,
 ):
   if not lista_ordenada_archivos:
     img_vacia = Image.new("RGBA", (400, 150), color=(20, 20, 20, 255))
@@ -338,9 +363,12 @@ def generar_imagen_coleccion(
     img_vacia.save(buf, format="PNG")
     return buf.getvalue()
 
+  niveles_dict = niveles or {}
+
+  # Dimensiones ligeramente amplias para acomodar check/corona y badge de nivel sin apretar
   columnas = 10
-  ancho_celda = 90
-  alto_celda = 110
+  ancho_celda = 96
+  alto_celda = 128
   padding_lateral = 20
   padding_superior = 90
   filas = (len(lista_ordenada_archivos) // columnas) + 1
@@ -384,21 +412,21 @@ def generar_imagen_coleccion(
   )
 
   for i in range(len(lista_ordenada_archivos)):
-    x = padding_lateral + (i % columnas) * ancho_celda + 10
+    x = padding_lateral + (i % columnas) * ancho_celda + 13
     y = padding_superior + (i // columnas) * alto_celda + 10
     nombre_base = limpiar_nombre_archivo(lista_ordenada_archivos[i])
     is_dom = nombre_base in dominados if mostrar_marcas else False
 
     if is_dom:
       d_ui.rectangle(
-          [x - 5, y - 5, x + 75, y + 100],
+          [x - 5, y - 5, x + 75, y + 112],
           fill=(255, 215, 0, 50),
           outline=(255, 215, 0, 220),
           width=2,
       )
     else:
       d_ui.rectangle(
-          [x - 5, y - 5, x + 75, y + 100],
+          [x - 5, y - 5, x + 75, y + 112],
           fill=(10, 20, 35, 160),
           outline=(0, 128, 255, 220),
           width=2,
@@ -428,11 +456,13 @@ def generar_imagen_coleccion(
     font_id = ImageFont.truetype(ruta_fuente, 20)
     font_contador = ImageFont.truetype(ruta_fuente, 22)
     font_qr_msg = ImageFont.truetype(ruta_fuente, 13)
+    font_nivel_fallback = ImageFont.truetype(ruta_fuente, 11)
   except IOError:
     font_principal = ImageFont.load_default()
     font_id = ImageFont.load_default()
     font_contador = ImageFont.load_default()
     font_qr_msg = ImageFont.load_default()
+    font_nivel_fallback = ImageFont.load_default()
 
   d = ImageDraw.Draw(img_final)
 
@@ -556,23 +586,24 @@ def generar_imagen_coleccion(
     )
 
   img_check = (
-      Image.open(CHECK_ICON_PATH).convert("RGBA").resize((26, 26))
+      Image.open(CHECK_ICON_PATH).convert("RGBA").resize((22, 22))
       if os.path.exists(CHECK_ICON_PATH)
       else None
   )
   img_corona = (
-      Image.open(CORONA_ICON_PATH).convert("RGBA").resize((32, 32))
+      Image.open(CORONA_ICON_PATH).convert("RGBA").resize((26, 26))
       if os.path.exists(CORONA_ICON_PATH)
       else None
   )
   img_nuevo = obtener_icono_nuevo_redimensionado(
       factor=0.07, tamano_max=20, tamano_min=14
   )
+  iconos_nivel = cargar_imagenes_nivel(ancho_max=66, alto_max=15)
 
   for i, archivo in enumerate(lista_ordenada_archivos):
     ruta = os.path.join(IMG_FOLDER, archivo)
     img_espiritu = Image.open(ruta).convert("RGBA").resize((70, 70))
-    x = padding_lateral + (i % columnas) * ancho_celda + 10
+    x = padding_lateral + (i % columnas) * ancho_celda + 13
     y = padding_superior + (i // columnas) * alto_celda + 10
     img_final.paste(img_espiritu, (x, y), img_espiritu)
 
@@ -595,26 +626,41 @@ def generar_imagen_coleccion(
       nombre_base = limpiar_nombre_archivo(archivo)
       is_checked = nombre_base in seleccionados
       is_dom = nombre_base in dominados
+      nivel_actual = niveles_dict.get(nombre_base)
 
       if is_dom:
         d.rectangle(
-            [x + 20, y + 73, x + 50, y + 97],
+            [x + 21, y + 71, x + 49, y + 92],
             fill=(50, 40, 0, 220),
             outline=(255, 215, 0),
             width=2,
         )
         if img_corona:
-          img_final.paste(img_corona, (x + 19, y + 70), img_corona)
+          img_final.paste(img_corona, (x + 22, y + 69), img_corona)
         else:
-          d.text((x + 24, y + 75), "👑", fill=(255, 215, 0))
+          d.text((x + 24, y + 73), "👑", fill=(255, 215, 0))
       elif is_checked:
         d.rectangle(
-            [x + 22, y + 75, x + 48, y + 95], outline=(0, 128, 255), width=1
+            [x + 23, y + 72, x + 47, y + 91], outline=(0, 128, 255), width=1
         )
         if img_check:
-          img_final.paste(img_check, (x + 22, y + 73), img_check)
+          img_final.paste(img_check, (x + 24, y + 71), img_check)
         else:
-          d.text((x + 28, y + 76), "✓", fill=(0, 128, 255))
+          d.text((x + 28, y + 74), "✓", fill=(0, 128, 255))
+
+      if is_checked and nivel_actual in NIVELES_DISPONIBLES:
+        img_niv = iconos_nivel.get(nivel_actual)
+        if img_niv:
+          pos_niv_x = x + (70 - img_niv.width) // 2
+          pos_niv_y = y + 93
+          img_final.paste(img_niv, (pos_niv_x, pos_niv_y), img_niv)
+        else:
+          d.text(
+              (x + 14, y + 94),
+              f"NIV {nivel_actual}",
+              fill=(255, 255, 255),
+              font=font_nivel_fallback,
+          )
 
   buf = io.BytesIO()
   img_final.save(buf, format="PNG")
@@ -631,6 +677,11 @@ if os.path.exists(IMG_FOLDER):
       "fondo_catalogo.png",
       "fondo_categoria.png",
       "fondo_variante.png",
+      "niv_1.png",
+      "niv_2.png",
+      "niv_3.png",
+      "niv_4.png",
+      "niv_5.png",
   }
   archivos_crudos = sorted(
       [
@@ -747,8 +798,6 @@ if os.path.exists(IMG_FOLDER):
               str_lit.warning("Escribe un usuario.")
 
     def al_cambiar_modo():
-      # Al cambiar de modo la busqueda anterior ya no aplica: se limpia
-      # para que la lista nueva no se mezcle con el filtro viejo.
       if "busqueda_texto" in str_lit.session_state:
         str_lit.session_state.busqueda_texto = ""
 
@@ -781,6 +830,7 @@ if os.path.exists(IMG_FOLDER):
         for id_esp in todos_los_ids_activos:
           str_lit.session_state.seleccionados.discard(id_esp)
           str_lit.session_state.dominados.discard(id_esp)
+          str_lit.session_state.niveles.pop(id_esp, None)
       else:
         for id_esp in todos_los_ids_activos:
           str_lit.session_state.seleccionados.add(id_esp)
@@ -831,6 +881,7 @@ if os.path.exists(IMG_FOLDER):
               for i in c_ids:
                 str_lit.session_state.seleccionados.discard(i)
                 str_lit.session_state.dominados.discard(i)
+                str_lit.session_state.niveles.pop(i, None)
             else:
               for i in c_ids:
                 str_lit.session_state.seleccionados.add(i)
@@ -895,6 +946,7 @@ if os.path.exists(IMG_FOLDER):
               for i in v_ids:
                 str_lit.session_state.seleccionados.discard(i)
                 str_lit.session_state.dominados.discard(i)
+                str_lit.session_state.niveles.pop(i, None)
             else:
               for i in v_ids:
                 str_lit.session_state.seleccionados.add(i)
@@ -976,6 +1028,11 @@ if os.path.exists(IMG_FOLDER):
         if sel_recuperados is not None:
           str_lit.session_state.seleccionados = set(sel_recuperados)
           str_lit.session_state.dominados = set(dom_recuperados)
+          str_lit.session_state.niveles = {
+              k: v
+              for k, v in str_lit.session_state.niveles.items()
+              if k in str_lit.session_state.seleccionados
+          }
           str_lit.session_state.file_uploader_key += 1
           str_lit.session_state.mensaje_restauracion = (
               "Se ha leído correctamente. ¡Progreso restaurado! "
@@ -1069,8 +1126,6 @@ if os.path.exists(IMG_FOLDER):
         if obtener_variante(f) == var_seleccionada_principal
     ]
 
-  # La lista vive en un placeholder: al cambiar de vista se vacia la
-  # lista vieja antes de dibujar la nueva, para que no se mezclen.
   vista_actual = (
       f"{modo_visualizacion}|{cat_seleccionada_principal}"
       if modo_visualizacion == "Por Categoría"
@@ -1136,6 +1191,7 @@ if os.path.exists(IMG_FOLDER):
 
             is_checked = nombre_base in str_lit.session_state.seleccionados
             is_dom = nombre_base in str_lit.session_state.dominados
+            nivel_actual = str_lit.session_state.niveles.get(nombre_base)
 
             c_btn1, c_btn2 = str_lit.columns(2)
 
@@ -1152,6 +1208,7 @@ if os.path.exists(IMG_FOLDER):
                   str_lit.session_state.seleccionados.remove(nombre_base)
                   if nombre_base in str_lit.session_state.dominados:
                     str_lit.session_state.dominados.remove(nombre_base)
+                  str_lit.session_state.niveles.pop(nombre_base, None)
                 else:
                   str_lit.session_state.seleccionados.add(nombre_base)
                 str_lit.rerun()
@@ -1179,6 +1236,32 @@ if os.path.exists(IMG_FOLDER):
                     use_container_width=True,
                     help="Primero debes marcarlo como obtenido",
                 )
+
+            if is_checked:
+              etiqueta_pop = (
+                  f"⭐ Nivel {nivel_actual}"
+                  if nivel_actual in NIVELES_DISPONIBLES
+                  else "⭐ Seleccionar nivel"
+              )
+              with str_lit.popover(etiqueta_pop, use_container_width=True):
+                str_lit.caption("Elige el nivel actual (1 a 5):")
+                for niv in NIVELES_DISPONIBLES:
+                  marca_niv = " ✓" if nivel_actual == niv else ""
+                  if str_lit.button(
+                      f"Nivel {niv}{marca_niv}",
+                      key=f"niv_{nombre_base}_{niv}",
+                      use_container_width=True,
+                  ):
+                    str_lit.session_state.niveles[nombre_base] = niv
+                    str_lit.rerun()
+                if nivel_actual is not None:
+                  if str_lit.button(
+                      "✖ Quitar nivel",
+                      key=f"niv_clear_{nombre_base}",
+                      use_container_width=True,
+                  ):
+                    str_lit.session_state.niveles.pop(nombre_base, None)
+                    str_lit.rerun()
 
   str_lit.markdown("---")
   str_lit.subheader("🖼️ Generar Tarjetas de Colección")
@@ -1216,6 +1299,7 @@ if os.path.exists(IMG_FOLDER):
         mostrar_marcas=not modo_plantilla,
         tipo_tarjeta="general",
         usuario_id=usuario_id_input,
+        niveles=str_lit.session_state.niveles,
     )
     str_lit.download_button(
         label=(
@@ -1264,6 +1348,7 @@ if os.path.exists(IMG_FOLDER):
                       mostrar_marcas=not modo_plantilla,
                       tipo_tarjeta="categoria",
                       usuario_id=usuario_id_input,
+                      niveles=str_lit.session_state.niveles,
                   )
                 str_lit.download_button(
                     label=f"💾 Descargar {cat}.png",
@@ -1307,6 +1392,7 @@ if os.path.exists(IMG_FOLDER):
                       mostrar_marcas=not modo_plantilla,
                       tipo_tarjeta="variante",
                       usuario_id=usuario_id_input,
+                      niveles=str_lit.session_state.niveles,
                   )
                 str_lit.download_button(
                     label=f"💾 Descargar {var}.png",
@@ -1376,6 +1462,7 @@ if os.path.exists(IMG_FOLDER):
         mostrar_marcas=not modo_plantilla,
         tipo_tarjeta="general",
         usuario_id=usuario_id_input,
+        niveles=str_lit.session_state.niveles,
     )
     str_lit.download_button(
         label=(
