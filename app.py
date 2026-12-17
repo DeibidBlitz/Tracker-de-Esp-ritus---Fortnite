@@ -42,8 +42,13 @@ NIVEL_ICON_PATHS = {
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {"Pimiento, Animador, Muñeco de nieve, Glitch"}
-VARIANTES_NUEVAS = {"Congelado"}
+CATEGORIAS_NUEVAS = {
+    "pimiento",
+    "animador",
+    "muñeco de nieve",
+    "glitch",
+}
+VARIANTES_NUEVAS = {"congelado"}
 
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo", "Congelado"]
 NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
