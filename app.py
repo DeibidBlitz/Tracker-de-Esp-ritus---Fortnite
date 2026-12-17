@@ -48,59 +48,131 @@ VARIANTES_NUEVAS = {""}
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
 NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
 
-# --- ESTILOS CSS Y FONDO DE LA APP (CON CONTRASTE MEJORADO PARA TEXTOS) ---
+# --- ESTILOS CSS Y TEMA OSCURO ---
 if os.path.exists(IMAGEN_FONDO_APP_PATH):
-    with open(IMAGEN_FONDO_APP_PATH, "rb") as f:
-        data = f.read()
-    encoded_bg = base64.b64encode(data).decode()
-
-    custom_css = f"""
-    <style>
-    .stApp {{
-        background-image: linear-gradient(rgba(0, 0, 0, 0.75), rgba(0, 0, 0, 0.75)), url("data:image/webp;base64,{encoded_bg}");
+  with open(IMAGEN_FONDO_APP_PATH, "rb") as f:
+    data = f.read()
+  encoded_bg = base64.b64encode(data).decode()
+  fondo_css_rule = f"""
+        background-image:
+            radial-gradient(circle at 14% 16%, rgba(66, 133, 244, 0.14), transparent 36%),
+            radial-gradient(circle at 86% 20%, rgba(155, 114, 203, 0.14), transparent 40%),
+            linear-gradient(180deg, rgba(11, 14, 20, 0.85) 0%, rgba(15, 18, 26, 0.91) 100%),
+            url("data:image/webp;base64,{encoded_bg}");
         background-size: cover;
         background-position: center;
         background-repeat: no-repeat;
         background-attachment: fixed;
-    }}
-    /* Forzar color blanco y alta visibilidad para todos los textos principales en el área de contenido */
-    .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6, .stApp p, .stApp span, .stApp label, .stMarkdown {{
-        color: #ffffff !important;
-        text-shadow: 0px 1px 3px rgba(0, 0, 0, 0.9);
-    }}
-    div[data-baseweb="select"] {{
-        max-width: 300px;
-    }}
-    div.stCheckbox {{
-        background-color: rgba(30, 20, 10, 0.75);
-        border: 1px solid rgba(255, 140, 0, 0.4);
-        padding: 5px 10px;
-        border-radius: 8px;
-        margin-bottom: 5px;
-    }}
-    div.stCheckbox:hover {{
-        border-color: rgba(255, 140, 0, 0.9);
-    }}
-    div.stButton > button {{
-        background: linear-gradient(135deg, #ff8c00 0%, #ff6600 100%) !important;
-        color: white !important;
-        border: 1px solid #ffa500 !important;
-        border-radius: 6px !important;
-        font-weight: bold !important;
-    }}
-    div.stButton > button:hover {{
-        background: linear-gradient(135deg, #ffa500 0%, #ff7f00 100%) !important;
-        border-color: #ffb732 !important;
-        color: white !important;
-    }}
-    div.stButton > button:disabled {{
-        background: rgba(50, 50, 50, 0.6) !important;
-        border-color: rgba(100, 100, 100, 0.4) !important;
-        color: #aaa !important;
-    }}
-    </style>
     """
-    str_lit.markdown(custom_css, unsafe_allow_html=True)
+else:
+  fondo_css_rule = """
+        background-color: #0e1117;
+        background-image:
+            radial-gradient(circle at 14% 16%, rgba(66, 133, 244, 0.14), transparent 36%),
+            radial-gradient(circle at 86% 20%, rgba(155, 114, 203, 0.14), transparent 40%);
+    """
+
+custom_css = f"""
+<style>
+.stApp {{
+    {fondo_css_rule}
+    color: #e8eaed !important;
+}}
+
+section[data-testid="stSidebar"] {{
+    background-color: #13161f !important;
+    border-right: 1px solid rgba(168, 199, 250, 0.16) !important;
+}}
+
+section[data-testid="stSidebar"] > div {{
+    background-color: transparent !important;
+}}
+
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
+.stApp p, .stApp span, .stApp label, .stMarkdown, .stCaption {{
+    color: #e8eaed !important;
+    text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.75);
+}}
+
+div[data-testid="stMetric"] {{
+    background: linear-gradient(145deg, rgba(24, 29, 42, 0.92), rgba(16, 20, 30, 0.92));
+    border: 1px solid rgba(138, 180, 248, 0.22);
+    border-radius: 12px;
+    padding: 12px 16px;
+}}
+
+div[data-baseweb="select"] {{
+    max-width: 300px;
+}}
+
+div[data-baseweb="select"] > div,
+div[data-baseweb="input"] > div {{
+    background-color: #181c28 !important;
+    color: #e8eaed !important;
+    border-color: rgba(138, 180, 248, 0.25) !important;
+    border-radius: 10px !important;
+}}
+
+input {{
+    color: #e8eaed !important;
+}}
+
+div.stCheckbox {{
+    background-color: rgba(24, 28, 40, 0.85);
+    border: 1px solid rgba(138, 180, 248, 0.20);
+    padding: 6px 10px;
+    border-radius: 10px;
+    margin-bottom: 6px;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}}
+
+div.stCheckbox:hover {{
+    border-color: rgba(168, 199, 250, 0.55);
+    background-color: rgba(31, 37, 54, 0.95);
+}}
+
+div[data-testid="stExpander"] {{
+    background-color: rgba(20, 24, 35, 0.86);
+    border: 1px solid rgba(138, 180, 248, 0.20);
+    border-radius: 12px;
+}}
+
+div.stButton > button,
+div.stDownloadButton > button {{
+    background: linear-gradient(135deg, #4285f4 0%, #9b72cb 58%, #d96570 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid rgba(168, 199, 250, 0.35) !important;
+    border-radius: 8px !important;
+    font-weight: 700 !important;
+    transition: filter 0.15s ease !important;
+}}
+
+div.stButton > button:hover,
+div.stDownloadButton > button:hover {{
+    filter: brightness(1.1) !important;
+    border-color: rgba(255, 255, 255, 0.5) !important;
+}}
+
+div.stButton > button:disabled {{
+    background: rgba(34, 39, 54, 0.75) !important;
+    border-color: rgba(138, 180, 248, 0.12) !important;
+    color: #8b92a5 !important;
+}}
+
+div[data-testid="stPopoverBody"] {{
+    background-color: #161a26 !important;
+    border: 1px solid rgba(155, 114, 203, 0.45) !important;
+    border-radius: 12px !important;
+}}
+
+section[data-testid="stFileUploaderDropzone"] {{
+    background-color: rgba(22, 26, 38, 0.88) !important;
+    border: 1px dashed rgba(155, 114, 203, 0.45) !important;
+    border-radius: 12px !important;
+}}
+</style>
+"""
+str_lit.markdown(custom_css, unsafe_allow_html=True)
 
 # --- INICIALIZACIÓN DE ESTADOS DE SESIÓN ---
 if "seleccionados" not in str_lit.session_state:
