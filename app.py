@@ -42,8 +42,8 @@ NIVEL_ICON_PATHS = {
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {"fin"}
-VARIANTES_NUEVAS = {"infinito", "sin tiempo"}
+CATEGORIAS_NUEVAS = {""}
+VARIANTES_NUEVAS = {""}
 
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
 NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
