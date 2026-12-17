@@ -265,53 +265,52 @@ def _formatear_etiqueta(texto_con_guiones):
 
 
 def obtener_datos_archivo(nombre_archivo):
+  """
+    Soporta '#<num>.<var>-<Categoria>_<Variante>' (ej. '#82.1-Muñeco_de_Nieve_Normal.png')
+    y mantiene categorías con guiones bajos como 'Muñeco de Nieve'.
     """
-    Soporta el formato '#<num>.<var>-<Categoria>_<Variante>' (ej. '#70.1-Nox_Normal.png',
-    '#70.3-Nox_Sin_Tiempo.png') y mantiene compatibilidad con nombres anteriores.
-    """
-    nombre_limpio = limpiar_nombre_archivo(nombre_archivo)
+  nombre_limpio = limpiar_nombre_archivo(nombre_archivo)
 
-    match_formato = re.match(r"^#?\d+\.\d+\s*-\s*(.+)$", nombre_limpio)
-    if match_formato:
-        cuerpo = match_formato.group(1).strip()
-        if "_" in cuerpo:
-            partes = cuerpo.split("_", 1)
-            categoria = _formatear_etiqueta(partes[0])
-            variante = _formatear_etiqueta(partes[1])
-        else:
-            categoria = _formatear_etiqueta(cuerpo)
-            variante = "Normal"
-        return (
-            categoria if categoria else "General",
-            variante if variante else "Normal",
-        )
+  match_formato = re.match(r"^#?\d+\.\d+\s*-\s*(.+)$", nombre_limpio)
+  cuerpo = match_formato.group(1).strip() if match_formato else nombre_limpio
 
-    nombre_sin_num = re.sub(
-        r"^#?\d+(?:\.\d+)?\s*[-_]?\s*", "", nombre_limpio
-    ).strip()
-    nombre_lower = nombre_sin_num.lower()
+  if not match_formato:
+    cuerpo = re.sub(r"^#?\d+(?:\.\d+)?\s*[-_]?\s*", "", cuerpo).strip()
 
-    variantes_conocidas = [
-        "sin_tiempo",
-        "sin tiempo",
-        "afortunado",
-        "maldito",
-        "dorado",
-        "infinito",
-        "normal",
-    ]
-    for var_key in variantes_conocidas:
-        patron = rf"[\s_]+{re.escape(var_key)}$"
-        if re.search(patron, nombre_lower):
-            variante = _formatear_etiqueta(var_key)
-            nombre_sin_var = re.sub(
-                patron, "", nombre_sin_num, flags=re.IGNORECASE
-            ).strip()
-            categoria = _formatear_etiqueta(nombre_sin_var)
-            return categoria if categoria else "General", variante
+  variantes_conocidas = [
+      "sin_tiempo",
+      "sin tiempo",
+      "afortunado",
+      "maldito",
+      "dorado",
+      "infinito",
+      "congelado",
+      "normal",
+  ]
+  cuerpo_lower = cuerpo.lower()
 
-    categoria = _formatear_etiqueta(nombre_sin_num)
-    return categoria if categoria else "General", "Normal"
+  for var_key in variantes_conocidas:
+    patron = rf"[_ ]+{re.escape(var_key)}$"
+    if re.search(patron, cuerpo_lower):
+      variante = _formatear_etiqueta(var_key)
+      cat_raw = re.sub(patron, "", cuerpo, flags=re.IGNORECASE).strip()
+      categoria = _formatear_etiqueta(cat_raw)
+      return (
+          categoria if categoria else "General",
+          variante if variante else "Normal",
+      )
+
+  if "_" in cuerpo:
+    partes = cuerpo.split("_", 1)
+    categoria = _formatear_etiqueta(partes[0])
+    variante = _formatear_etiqueta(partes[1])
+    return (
+        categoria if categoria else "General",
+        variante if variante else "Normal",
+    )
+
+  categoria = _formatear_etiqueta(cuerpo)
+  return (categoria if categoria else "General", "Normal")
 
 
 def obtener_titulo_categoria(nombre_archivo):
