@@ -46,6 +46,9 @@ CATEGORIAS_NUEVAS = {
     "pimiento",
     "animador",
     "muñeco de nieve",
+    "muneco de nieve",
+    "muñeco nieve",
+    "muneco nieve",
     "glitch",
 }
 VARIANTES_NUEVAS = {"congelado"}
