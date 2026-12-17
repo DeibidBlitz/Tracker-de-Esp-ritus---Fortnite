@@ -57,7 +57,6 @@ if os.path.exists(IMAGEN_FONDO_APP_PATH):
         background-image:
             radial-gradient(circle at 14% 16%, rgba(34, 197, 94, 0.14), transparent 38%),
             radial-gradient(circle at 86% 18%, rgba(239, 68, 68, 0.14), transparent 40%),
-            radial-gradient(circle at 50% 90%, rgba(250, 204, 21, 0.08), transparent 45%),
             linear-gradient(180deg, rgba(10, 18, 15, 0.86) 0%, rgba(14, 18, 22, 0.92) 100%),
             url("data:image/webp;base64,{encoded_bg}");
         background-size: cover;
@@ -80,7 +79,6 @@ custom_css = f"""
     color: #f3f6f4 !important;
 }}
 
-/* Barra lateral verde pino oscuro con toque dorado/rojo */
 section[data-testid="stSidebar"] {{
     background: linear-gradient(180deg, #0f1b16 0%, #141216 100%) !important;
     border-right: 1px solid rgba(250, 204, 21, 0.22) !important;
@@ -96,7 +94,6 @@ section[data-testid="stSidebar"] > div {{
     text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.75);
 }}
 
-/* Tarjetas de métricas */
 div[data-testid="stMetric"] {{
     background: linear-gradient(145deg, rgba(16, 34, 27, 0.92), rgba(28, 16, 20, 0.92));
     border: 1px solid rgba(250, 204, 21, 0.25);
@@ -104,49 +101,47 @@ div[data-testid="stMetric"] {{
     padding: 12px 16px;
 }}
 
-/* Inputs y selectores (elimina el tono marrón/naranja) */
-div[data-baseweb="select"] {{
-    max-width: 300px;
-}}
-
-div[data-baseweb="select"] > div,
-div[data-baseweb="input"] > div {{
-    background-color: #111d18 !important;
+/* Barra de búsqueda y caja del selectbox: adiós al marco naranja y fondo marrón */
+div[data-testid="stTextInput"] div[data-baseweb="base-input"],
+div[data-testid="stTextInput"] div[data-baseweb="input"],
+div[data-testid="stTextInput"] input,
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {{
+    background-color: #0f1d17 !important;
     color: #f3f6f4 !important;
-    border: 1px solid rgba(74, 222, 128, 0.28) !important;
-    border-radius: 10px !important;
+    border-color: rgba(74, 222, 128, 0.35) !important;
     box-shadow: none !important;
 }}
 
-div[data-baseweb="select"] > div:focus-within,
-div[data-baseweb="input"] > div:focus-within {{
-    border-color: rgba(250, 204, 21, 0.75) !important;
-    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
+div[data-testid="stTextInput"] div[data-baseweb="base-input"]:focus-within,
+div[data-testid="stTextInput"] div[data-baseweb="input"]:focus-within,
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div:focus-within {{
+    border-color: #facc15 !important;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.45) !important;
 }}
 
-input {{
-    color: #f3f6f4 !important;
-    background-color: transparent !important;
+div[data-testid="stTextInput"] input::placeholder {{
+    color: #9fb3a8 !important;
+    opacity: 1 !important;
 }}
 
-/* Menú desplegable flotante de opciones (Nox, Motitas, Cirujano, etc.) */
+/* Lista desplegable flotante */
 div[data-baseweb="popover"],
 div[data-baseweb="popover"] > div,
+div[data-baseweb="menu"],
 ul[role="listbox"] {{
-    background-color: #101b16 !important;
+    background-color: #0e1a15 !important;
     color: #f3f6f4 !important;
-    border: 1px solid rgba(74, 222, 128, 0.30) !important;
-    border-radius: 10px !important;
+    border: 1px solid rgba(74, 222, 128, 0.35) !important;
 }}
 
 li[role="option"] {{
-    background-color: transparent !important;
+    background-color: #0e1a15 !important;
     color: #f3f6f4 !important;
 }}
 
 li[role="option"]:hover,
 li[aria-selected="true"] {{
-    background: linear-gradient(90deg, rgba(22, 101, 52, 0.55), rgba(153, 27, 27, 0.45)) !important;
+    background: linear-gradient(90deg, rgba(21, 128, 61, 0.55), rgba(185, 28, 28, 0.45)) !important;
     color: #fef08a !important;
 }}
 
@@ -157,7 +152,6 @@ div.stCheckbox {{
     padding: 6px 10px;
     border-radius: 10px;
     margin-bottom: 6px;
-    transition: border-color 0.2s ease, background-color 0.2s ease;
 }}
 
 div.stCheckbox:hover {{
@@ -171,7 +165,7 @@ div[data-testid="stExpander"] {{
     border-radius: 12px;
 }}
 
-/* Botones navideños: verde festivo, rojo cereza y toque dorado */
+/* Botones navideños */
 div.stButton > button,
 div.stDownloadButton > button {{
     background: linear-gradient(135deg, #15803d 0%, #b91c1c 100%) !important;
@@ -179,7 +173,6 @@ div.stDownloadButton > button {{
     border: 1px solid rgba(250, 204, 21, 0.42) !important;
     border-radius: 8px !important;
     font-weight: 700 !important;
-    transition: filter 0.15s ease !important;
 }}
 
 div.stButton > button:hover,
@@ -194,14 +187,12 @@ div.stButton > button:disabled {{
     color: #8b9a92 !important;
 }}
 
-/* Popover de niveles */
 div[data-testid="stPopoverBody"] {{
     background-color: #101b16 !important;
     border: 1px solid rgba(250, 204, 21, 0.45) !important;
     border-radius: 12px !important;
 }}
 
-/* File uploader */
 section[data-testid="stFileUploaderDropzone"] {{
     background-color: rgba(16, 29, 24, 0.88) !important;
     border: 1px dashed rgba(248, 113, 113, 0.5) !important;
