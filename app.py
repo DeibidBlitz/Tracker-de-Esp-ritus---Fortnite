@@ -42,10 +42,10 @@ NIVEL_ICON_PATHS = {
 LINKTREE_URL = "https://linktr.ee/deibid_blitz"
 
 # --- LISTA INTERNA DE ESPÍRITUS NUEVOS ---
-CATEGORIAS_NUEVAS = {""}
-VARIANTES_NUEVAS = {""}
+CATEGORIAS_NUEVAS = {"Pimiento, Animador, Muñeco de nieve, Glitch"}
+VARIANTES_NUEVAS = {"Congelado"}
 
-VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
+VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo", "Congelado"]
 NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
 
 # --- ESTILOS CSS Y TEMA OSCURO NAVIDEÑO ---
