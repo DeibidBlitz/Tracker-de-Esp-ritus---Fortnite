@@ -48,16 +48,17 @@ VARIANTES_NUEVAS = {""}
 VARIANTES_BASE = ["Normal", "Infinito", "Sin Tiempo"]
 NIVELES_DISPONIBLES = [1, 2, 3, 4, 5]
 
-# --- ESTILOS CSS Y TEMA OSCURO ---
+# --- ESTILOS CSS Y TEMA OSCURO NAVIDEÑO ---
 if os.path.exists(IMAGEN_FONDO_APP_PATH):
-  with open(IMAGEN_FONDO_APP_PATH, "rb") as f:
-    data = f.read()
-  encoded_bg = base64.b64encode(data).decode()
-  fondo_css_rule = f"""
+    with open(IMAGEN_FONDO_APP_PATH, "rb") as f:
+        data = f.read()
+    encoded_bg = base64.b64encode(data).decode()
+    fondo_css_rule = f"""
         background-image:
-            radial-gradient(circle at 14% 16%, rgba(66, 133, 244, 0.14), transparent 36%),
-            radial-gradient(circle at 86% 20%, rgba(155, 114, 203, 0.14), transparent 40%),
-            linear-gradient(180deg, rgba(11, 14, 20, 0.85) 0%, rgba(15, 18, 26, 0.91) 100%),
+            radial-gradient(circle at 14% 16%, rgba(34, 197, 94, 0.14), transparent 38%),
+            radial-gradient(circle at 86% 18%, rgba(239, 68, 68, 0.14), transparent 40%),
+            radial-gradient(circle at 50% 90%, rgba(250, 204, 21, 0.08), transparent 45%),
+            linear-gradient(180deg, rgba(10, 18, 15, 0.86) 0%, rgba(14, 18, 22, 0.92) 100%),
             url("data:image/webp;base64,{encoded_bg}");
         background-size: cover;
         background-position: center;
@@ -65,23 +66,24 @@ if os.path.exists(IMAGEN_FONDO_APP_PATH):
         background-attachment: fixed;
     """
 else:
-  fondo_css_rule = """
-        background-color: #0e1117;
+    fondo_css_rule = """
+        background-color: #0b1310;
         background-image:
-            radial-gradient(circle at 14% 16%, rgba(66, 133, 244, 0.14), transparent 36%),
-            radial-gradient(circle at 86% 20%, rgba(155, 114, 203, 0.14), transparent 40%);
+            radial-gradient(circle at 14% 16%, rgba(34, 197, 94, 0.15), transparent 38%),
+            radial-gradient(circle at 86% 18%, rgba(239, 68, 68, 0.15), transparent 40%);
     """
 
 custom_css = f"""
 <style>
 .stApp {{
     {fondo_css_rule}
-    color: #e8eaed !important;
+    color: #f3f6f4 !important;
 }}
 
+/* Barra lateral verde pino oscuro con toque dorado/rojo */
 section[data-testid="stSidebar"] {{
-    background-color: #13161f !important;
-    border-right: 1px solid rgba(168, 199, 250, 0.16) !important;
+    background: linear-gradient(180deg, #0f1b16 0%, #141216 100%) !important;
+    border-right: 1px solid rgba(250, 204, 21, 0.22) !important;
 }}
 
 section[data-testid="stSidebar"] > div {{
@@ -90,36 +92,68 @@ section[data-testid="stSidebar"] > div {{
 
 .stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp h5, .stApp h6,
 .stApp p, .stApp span, .stApp label, .stMarkdown, .stCaption {{
-    color: #e8eaed !important;
+    color: #f3f6f4 !important;
     text-shadow: 0px 1px 2px rgba(0, 0, 0, 0.75);
 }}
 
+/* Tarjetas de métricas */
 div[data-testid="stMetric"] {{
-    background: linear-gradient(145deg, rgba(24, 29, 42, 0.92), rgba(16, 20, 30, 0.92));
-    border: 1px solid rgba(138, 180, 248, 0.22);
+    background: linear-gradient(145deg, rgba(16, 34, 27, 0.92), rgba(28, 16, 20, 0.92));
+    border: 1px solid rgba(250, 204, 21, 0.25);
     border-radius: 12px;
     padding: 12px 16px;
 }}
 
+/* Inputs y selectores (elimina el tono marrón/naranja) */
 div[data-baseweb="select"] {{
     max-width: 300px;
 }}
 
 div[data-baseweb="select"] > div,
 div[data-baseweb="input"] > div {{
-    background-color: #181c28 !important;
-    color: #e8eaed !important;
-    border-color: rgba(138, 180, 248, 0.25) !important;
+    background-color: #111d18 !important;
+    color: #f3f6f4 !important;
+    border: 1px solid rgba(74, 222, 128, 0.28) !important;
     border-radius: 10px !important;
+    box-shadow: none !important;
+}}
+
+div[data-baseweb="select"] > div:focus-within,
+div[data-baseweb="input"] > div:focus-within {{
+    border-color: rgba(250, 204, 21, 0.75) !important;
+    box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.35) !important;
 }}
 
 input {{
-    color: #e8eaed !important;
+    color: #f3f6f4 !important;
+    background-color: transparent !important;
 }}
 
+/* Menú desplegable flotante de opciones (Nox, Motitas, Cirujano, etc.) */
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+ul[role="listbox"] {{
+    background-color: #101b16 !important;
+    color: #f3f6f4 !important;
+    border: 1px solid rgba(74, 222, 128, 0.30) !important;
+    border-radius: 10px !important;
+}}
+
+li[role="option"] {{
+    background-color: transparent !important;
+    color: #f3f6f4 !important;
+}}
+
+li[role="option"]:hover,
+li[aria-selected="true"] {{
+    background: linear-gradient(90deg, rgba(22, 101, 52, 0.55), rgba(153, 27, 27, 0.45)) !important;
+    color: #fef08a !important;
+}}
+
+/* Checkboxes y expanders */
 div.stCheckbox {{
-    background-color: rgba(24, 28, 40, 0.85);
-    border: 1px solid rgba(138, 180, 248, 0.20);
+    background-color: rgba(16, 29, 24, 0.86);
+    border: 1px solid rgba(74, 222, 128, 0.22);
     padding: 6px 10px;
     border-radius: 10px;
     margin-bottom: 6px;
@@ -127,21 +161,22 @@ div.stCheckbox {{
 }}
 
 div.stCheckbox:hover {{
-    border-color: rgba(168, 199, 250, 0.55);
-    background-color: rgba(31, 37, 54, 0.95);
+    border-color: rgba(250, 204, 21, 0.6);
+    background-color: rgba(24, 42, 34, 0.95);
 }}
 
 div[data-testid="stExpander"] {{
-    background-color: rgba(20, 24, 35, 0.86);
-    border: 1px solid rgba(138, 180, 248, 0.20);
+    background-color: rgba(15, 26, 22, 0.88);
+    border: 1px solid rgba(74, 222, 128, 0.22);
     border-radius: 12px;
 }}
 
+/* Botones navideños: verde festivo, rojo cereza y toque dorado */
 div.stButton > button,
 div.stDownloadButton > button {{
-    background: linear-gradient(135deg, #4285f4 0%, #9b72cb 58%, #d96570 100%) !important;
+    background: linear-gradient(135deg, #15803d 0%, #b91c1c 100%) !important;
     color: #ffffff !important;
-    border: 1px solid rgba(168, 199, 250, 0.35) !important;
+    border: 1px solid rgba(250, 204, 21, 0.42) !important;
     border-radius: 8px !important;
     font-weight: 700 !important;
     transition: filter 0.15s ease !important;
@@ -149,25 +184,27 @@ div.stDownloadButton > button {{
 
 div.stButton > button:hover,
 div.stDownloadButton > button:hover {{
-    filter: brightness(1.1) !important;
-    border-color: rgba(255, 255, 255, 0.5) !important;
+    filter: brightness(1.12) !important;
+    border-color: rgba(254, 240, 138, 0.8) !important;
 }}
 
 div.stButton > button:disabled {{
-    background: rgba(34, 39, 54, 0.75) !important;
-    border-color: rgba(138, 180, 248, 0.12) !important;
-    color: #8b92a5 !important;
+    background: rgba(24, 34, 30, 0.75) !important;
+    border-color: rgba(148, 163, 184, 0.15) !important;
+    color: #8b9a92 !important;
 }}
 
+/* Popover de niveles */
 div[data-testid="stPopoverBody"] {{
-    background-color: #161a26 !important;
-    border: 1px solid rgba(155, 114, 203, 0.45) !important;
+    background-color: #101b16 !important;
+    border: 1px solid rgba(250, 204, 21, 0.45) !important;
     border-radius: 12px !important;
 }}
 
+/* File uploader */
 section[data-testid="stFileUploaderDropzone"] {{
-    background-color: rgba(22, 26, 38, 0.88) !important;
-    border: 1px dashed rgba(155, 114, 203, 0.45) !important;
+    background-color: rgba(16, 29, 24, 0.88) !important;
+    border: 1px dashed rgba(248, 113, 113, 0.5) !important;
     border-radius: 12px !important;
 }}
 </style>
